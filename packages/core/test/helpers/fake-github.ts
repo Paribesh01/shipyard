@@ -29,6 +29,7 @@ export async function startFakeGitHub(fullName = "octo/demo") {
   await git(root, ["clone", "-q", "--bare", work.path, origin]);
   const pulls: FakePull[] = [];
   const requests: string[] = [];
+  const device = { polls: 0 };
   const [owner, name] = fullName.split("/");
 
   const repoJson = () => ({
@@ -56,6 +57,20 @@ export async function startFakeGitHub(fullName = "octo/demo") {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
+    // Device flow (github.com/login/...): "client-ok" approves after two polls, "client-deny" is refused.
+    if (url.pathname === "/login/device/code") {
+      const b = JSON.parse(await readBody(req)) as { client_id: string };
+      if (!b.client_id.startsWith("client-")) return send(404, { error: "Not Found" });
+      return send(200, { device_code: `dev-${b.client_id}`, user_code: "ABCD-1234", verification_uri: "https://github.com/login/device", expires_in: 900, interval: 0 });
+    }
+    if (url.pathname === "/login/oauth/access_token") {
+      const b = JSON.parse(await readBody(req)) as { device_code: string };
+      device.polls++;
+      if (b.device_code === "dev-client-deny") return send(200, { error: "access_denied" });
+      if (device.polls === 1) return send(200, { error: "slow_down", interval: 0 });
+      if (device.polls < 3) return send(200, { error: "authorization_pending" });
+      return send(200, { access_token: "test-token", token_type: "bearer", scope: "repo" });
+    }
     if (req.headers.authorization !== "Bearer test-token") return send(401, { message: "Bad credentials" });
     const base = `/repos/${fullName}`;
     if (url.pathname === "/user") return send(200, { login: owner });
@@ -87,6 +102,8 @@ export async function startFakeGitHub(fullName = "octo/demo") {
     pulls,
     requests,
     client: new GitHub({ token: "test-token", apiUrl }),
+    apiUrl,
+    device,
     /** Commit straight to origin's main (someone else pushed). */
     async pushToMain(file: string, content: string) {
       const tmp = path.join(root, `push-${Date.now()}`);

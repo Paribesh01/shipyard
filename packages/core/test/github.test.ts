@@ -1,11 +1,12 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { git } from "../src/git/exec.js";
 import { GitHub } from "../src/github/client.js";
 import { clonePathFor, cloneRepo, fetchBranch, isFullName } from "../src/github/clone.js";
+import { DeviceFlowError, fileTokenStore, pollDeviceToken, requestDeviceCode } from "../src/github/device.js";
 import { startFakeGitHub } from "./helpers/fake-github.js";
 
 let gh: Awaited<ReturnType<typeof startFakeGitHub>>;
@@ -64,5 +65,30 @@ describe("github", () => {
     expect(env.GIT_CONFIG_KEY_0).toBe("http.https://github.com/.extraHeader");
     expect(env.GIT_CONFIG_VALUE_0).toBe(`Authorization: Basic ${Buffer.from("x-access-token:t0k").toString("base64")}`);
     expect(await new GitHub({ token: "t0k" }).gitEnv("/some/path.git")).toEqual({ GIT_TERMINAL_PROMPT: "0" });
+  });
+
+  it("signs in with the device flow and keeps the token in a private file", async () => {
+    const code = await requestDeviceCode("client-ok", { webUrl: gh.apiUrl });
+    expect(code).toMatchObject({ userCode: "ABCD-1234", verificationUri: "https://github.com/login/device" });
+    gh.device.polls = 0;
+    const token = await pollDeviceToken("client-ok", code, { webUrl: gh.apiUrl });
+    expect(token).toBe("test-token");
+    expect(gh.device.polls).toBe(3); // slow_down, pending, then the token
+
+    const file = path.join(dataDir, "github-token");
+    const store = fileTokenStore(file);
+    const client = new GitHub({ store, apiUrl: gh.client.apiUrl, env: {}, useGhCli: false });
+    expect(await client.status()).toEqual({ connected: false });
+    await client.setStoredToken(token);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect(await client.status()).toMatchObject({ connected: true, login: "octo", source: "app" });
+    await client.setStoredToken(null);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("reports a refused sign-in and an unknown app", async () => {
+    const code = await requestDeviceCode("client-deny", { webUrl: gh.apiUrl });
+    await expect(pollDeviceToken("client-deny", code, { webUrl: gh.apiUrl })).rejects.toMatchObject({ code: "denied" });
+    await expect(requestDeviceCode("nope", { webUrl: gh.apiUrl })).rejects.toBeInstanceOf(DeviceFlowError);
   });
 });

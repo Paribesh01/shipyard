@@ -25,9 +25,18 @@ export interface Repo {
 export interface GitHubStatus {
   connected: boolean;
   login?: string;
-  source?: "option" | "env" | "gh";
+  /** app: signed in here; env: GITHUB_TOKEN; gh: the gh CLI's login. */
+  source?: "option" | "app" | "env" | "gh";
   error?: string;
+  /** "Sign in with GitHub" is set up. */
+  canSignIn?: boolean;
 }
+
+export type GitHubLogin =
+  | { state: "idle" }
+  | { state: "pending"; userCode: string; verificationUri: string; expiresAt: number }
+  | { state: "done"; login: string }
+  | { state: "failed"; error: string };
 
 export interface GitHubRepo {
   fullName: string;
@@ -105,6 +114,9 @@ export const api = {
   addGitHubRepo: (fullName: string) => post<Repo>("/repos", { github: fullName }),
   githubStatus: () => request<GitHubStatus>("/github/status"),
   githubRepos: () => request<GitHubRepo[]>("/github/repos"),
+  githubStartLogin: () => post<GitHubLogin>("/github/login"),
+  githubLogin: () => request<GitHubLogin>("/github/login"),
+  githubLogout: () => request<GitHubStatus>("/github/login", { method: "DELETE" }),
   cards: (repoId: string) => request<Card[]>(`/cards?repoId=${repoId}`),
   card: (id: string) => request<Card>(`/cards/${id}`),
   diff: (id: string) => request<CardDiff>(`/cards/${id}/diff`),

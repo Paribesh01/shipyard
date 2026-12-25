@@ -76,9 +76,13 @@ your repos, and picking one clones it (a bare clone in `~/.shipyard/repos/<owner
 `./.shipyard-data` in Docker).
 
 Shipyard looks for a token in this order:
-1. `GITHUB_TOKEN` (or `GH_TOKEN`). Use a fine-grained token with **Contents: read and write** and
+1. **Sign in with GitHub** in the Add repo dialog. You enter a short code on github.com (GitHub's
+   device flow) and the token is kept in `~/.shipyard/github-token`, readable only by you. This
+   needs `GITHUB_CLIENT_ID`: register an OAuth app at github.com/settings/developers, tick
+   **Enable Device Flow**, and copy its client ID (no secret needed).
+2. `GITHUB_TOKEN` (or `GH_TOKEN`). Use a fine-grained token with **Contents: read and write** and
    **Pull requests: read and write** on the repos you want, or a classic token with `repo`.
-2. Your `gh` CLI login (`gh auth login`). This only works when the server runs on your machine,
+3. Your `gh` CLI login (`gh auth login`). This only works when the server runs on your machine,
    not in Docker.
 
 For a GitHub repo, cards work like this:
@@ -234,7 +238,9 @@ Prompts can steer the fake agent:
 | `SHIPYARD_DEMO` | `1` in Docker | Fake agents and a demo repo |
 | `SHIPYARD_REPOS` | none | Docker only: host folder with your repos, mounted at the same path |
 | `GITHUB_TOKEN` / `GH_TOKEN` | `gh auth token` | Token for listing, cloning and pushing repos and opening PRs |
-| `GITHUB_API_URL` | `https://api.github.com` | For GitHub Enterprise |
+| `GITHUB_CLIENT_ID` | none | OAuth app client ID for **Sign in with GitHub** (device flow) |
+| `GITHUB_API_URL` / `GITHUB_WEB_URL` | `https://api.github.com` / `https://github.com` | For GitHub Enterprise |
+| `SHIPYARD_GH_CLI` | on | `0` to ignore the `gh` CLI's login |
 | `SHIPYARD_DATA_DIR` | `~/.shipyard` | Where GitHub repos are cloned |
 | `SHIPYARD_PR_POLL_MS` | `30000` | How often open PRs are checked for a merge |
 

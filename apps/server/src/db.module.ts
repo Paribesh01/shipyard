@@ -1,6 +1,7 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
-import { createDb, GitHub, type Db } from "@shipyard/core";
-import { config } from "./config.js";
+import { createDb, fileTokenStore, GitHub, type Db } from "@shipyard/core";
+import path from "node:path";
+import { config, hooks } from "./config.js";
 
 export const DB = Symbol("DB");
 export const GITHUB = Symbol("GITHUB");
@@ -9,7 +10,15 @@ export const GITHUB = Symbol("GITHUB");
 @Module({
   providers: [
     { provide: DB, useFactory: () => createDb(config.databaseUrl) },
-    { provide: GITHUB, useFactory: () => new GitHub({ apiUrl: config.githubApiUrl }) },
+    {
+      provide: GITHUB,
+      useFactory: () =>
+        new GitHub({
+          apiUrl: config.githubApiUrl,
+          useGhCli: config.githubUseGhCli,
+          store: hooks.tokenStore ?? fileTokenStore(path.join(config.dataDir, "github-token")),
+        }),
+    },
   ],
   exports: [DB, GITHUB],
 })

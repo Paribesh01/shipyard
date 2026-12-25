@@ -1,8 +1,9 @@
 "use client";
 
 import { FolderGit2, Lock, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { GithubIcon } from "@/components/github-icon";
+import { GitHubSignIn } from "@/components/github-sign-in";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -28,17 +29,20 @@ export function AddRepoDialog({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
+  const refresh = useCallback(() => {
     setError(null);
     api.githubStatus().then(
-      (s) => {
-        setStatus(s);
-        if (s.connected) api.githubRepos().then(setList, (e) => setError(e.message));
+      (st) => {
+        setStatus(st);
+        if (st.connected) api.githubRepos().then(setList, (e) => setError(e.message));
       },
       () => setStatus({ connected: false }),
     );
-  }, [open]);
+  }, []);
+
+  useEffect(() => {
+    if (open) refresh();
+  }, [open, refresh]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -81,6 +85,11 @@ export function AddRepoDialog({
           <TabsContent value="github" className="space-y-3 pt-2">
             {status === null ? (
               <p className="text-sm text-muted-foreground">Checking GitHub…</p>
+            ) : !status.connected && status.canSignIn ? (
+              <>
+                <GitHubSignIn onSignedIn={refresh} />
+                {status.error && <p className="text-xs text-red-400">Your saved GitHub login stopped working: {status.error}</p>}
+              </>
             ) : !status.connected ? (
               <div className="space-y-2 rounded-lg border border-dashed p-4 text-sm">
                 <p className="font-medium">GitHub is not connected.</p>
@@ -94,7 +103,23 @@ export function AddRepoDialog({
               <>
                 <p className="text-xs text-muted-foreground">
                   Signed in as <span className="font-medium text-foreground">{status.login}</span>
-                  {status.source === "gh" ? " (gh CLI)" : " (token)"}. Approving a card opens a pull request.
+                  {status.source === "gh" ? " (gh CLI)" : status.source === "app" ? "" : " (token)"}. Approving a card opens a pull
+                  request.
+                  {status.source === "app" && (
+                    <>
+                      {" "}
+                      <button
+                        className="underline underline-offset-2 hover:text-foreground"
+                        onClick={async () => {
+                          setList(null);
+                          setStatus(await api.githubLogout());
+                          refresh();
+                        }}
+                      >
+                        Sign out
+                      </button>
+                    </>
+                  )}
                 </p>
                 <div className="relative">
                   <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />

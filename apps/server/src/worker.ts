@@ -1,5 +1,6 @@
 // A standalone scheduler + worker process (run with SHIPYARD_EMBED_WORKER=0 on the API).
-import { createDb, GitHub, runMigrations, startRuntime } from "@shipyard/core";
+import { createDb, fileTokenStore, GitHub, runMigrations, startRuntime } from "@shipyard/core";
+import path from "node:path";
 import { config } from "./config.js";
 
 const db = createDb(config.databaseUrl);
@@ -11,7 +12,7 @@ const runtime = await startRuntime({
   bins: config.bins,
   leaseMs: config.leaseMs,
   prPollMs: config.prPollMs,
-  github: new GitHub({ apiUrl: config.githubApiUrl }),
+  github: new GitHub({ apiUrl: config.githubApiUrl, useGhCli: config.githubUseGhCli, store: fileTokenStore(path.join(config.dataDir, "github-token")) }),
   log: (m) => console.log(m),
 });
 console.log(`shipyard worker started (max ${config.maxConcurrentAgents} agents)`);

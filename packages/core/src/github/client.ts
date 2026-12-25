@@ -1,8 +1,11 @@
 import { execFile } from "node:child_process";
+import type { TokenStore } from "./device.js";
 
 export interface GitHubOptions {
-  /** A token to use. Without one, GITHUB_TOKEN / GH_TOKEN, then `gh auth token`. */
+  /** A token to use. Without one: the signed-in token in `store`, GITHUB_TOKEN / GH_TOKEN, then `gh auth token`. */
   token?: string;
+  /** Where "Sign in with GitHub" keeps its token. */
+  store?: TokenStore;
   /** REST API root. Default https://api.github.com (set it for GitHub Enterprise). */
   apiUrl?: string;
   /** Fall back to the `gh` CLI's login. Default true. */
@@ -10,7 +13,7 @@ export interface GitHubOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-export type TokenSource = "option" | "env" | "gh";
+export type TokenSource = "option" | "app" | "env" | "gh";
 
 export interface GitHubRepo {
   fullName: string;
@@ -53,6 +56,8 @@ export class GitHub {
   /** The token to use and where it came from, or null if GitHub is not connected. */
   async token(): Promise<{ token: string; source: TokenSource } | null> {
     if (this.opts.token) return { token: this.opts.token, source: "option" };
+    const stored = await this.opts.store?.get();
+    if (stored) return { token: stored, source: "app" };
     const env = this.opts.env ?? process.env;
     const fromEnv = env.GITHUB_TOKEN || env.GH_TOKEN;
     if (fromEnv) return { token: fromEnv, source: "env" };
@@ -62,6 +67,17 @@ export class GitHub {
     const token = await ghToken();
     this.cached = token ? { token, source: "gh", at: Date.now() } : null;
     return this.cached;
+  }
+
+  /** Whether "Sign in with GitHub" is possible (a store to keep the token in). */
+  get canSignIn(): boolean {
+    return Boolean(this.opts.store);
+  }
+
+  /** Keep a token from "Sign in with GitHub", or forget it (null). */
+  async setStoredToken(token: string | null): Promise<void> {
+    if (!this.opts.store) throw new Error("no token store configured");
+    await this.opts.store.set(token);
   }
 
   /** Whether a token is set and works, and whose it is. */

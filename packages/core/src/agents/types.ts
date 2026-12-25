@@ -1,4 +1,5 @@
 import type { EventKind } from "../db/schema.js";
+import type { ClaudeUsage } from "./pricing.js";
 
 /** One normalized event, ready to become a card_events row. */
 export interface AgentEvent {
@@ -13,6 +14,10 @@ export interface ParsedLine {
   sessionId?: string;
   /** Cumulative cost reported by the agent, in USD. */
   costUsd?: number;
+  /** Token usage seen on this line, for the running cost estimate. */
+  usage?:
+    | { kind: "claude"; messageId: string; model?: string; usage: ClaudeUsage }
+    | { kind: "total"; key: string; costUsd: number };
   /** Set on the final line of a run. */
   final?: { isError: boolean; summary: string };
 }

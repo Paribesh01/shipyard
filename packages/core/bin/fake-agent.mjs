@@ -11,6 +11,8 @@
 //   FAKE_AGENT_DELAY_MS   pause between events, default 50
 //   FAKE_AGENT_FILE       file to edit, default the [file:name] directive or agent-output.txt
 //   FAKE_AGENT_COST       cost per turn in USD, default 0.01
+//   FAKE_AGENT_MODEL      model named in usage, default fake-agent (unpriced); or [model:claude-opus-5-5]
+//   FAKE_AGENT_OUTPUT_TOKENS  output tokens reported per message, default 100; or [tokens:1000]
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -27,14 +29,24 @@ const mode = prompt.match(/\[fake:(\w+)\]/)?.[1] ?? process.env.FAKE_AGENT_MODE 
 const file = process.env.FAKE_AGENT_FILE ?? prompt.match(/\[file:([^\]]+)\]/)?.[1] ?? "agent-output.txt";
 const delay = Number(process.env.FAKE_AGENT_DELAY_MS ?? 50);
 const costPerTurn = Number(process.env.FAKE_AGENT_COST ?? 0.01);
+const model = prompt.match(/\[model:([^\]]+)\]/)?.[1] ?? process.env.FAKE_AGENT_MODEL ?? "fake-agent";
+const outputTokens = Number(prompt.match(/\[tokens:(\d+)\]/)?.[1] ?? process.env.FAKE_AGENT_OUTPUT_TOKENS ?? 100);
 
+let msgN = 0;
+const message = (content) => ({
+  id: `msg_fake_${++msgN}`,
+  model,
+  role: "assistant",
+  content,
+  usage: { input_tokens: 10, output_tokens: outputTokens },
+});
 const emit = (e) => process.stdout.write(`${JSON.stringify({ ...e, session_id: sessionId })}\n`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const say = (text) => emit({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text }] } });
+const say = (text) => emit({ type: "assistant", message: message([{ type: "text", text }]) });
 let toolN = 0;
 const tool = (name, input) => {
   const id = `toolu_fake_${++toolN}`;
-  emit({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id, name, input }] } });
+  emit({ type: "assistant", message: message([{ type: "tool_use", id, name, input }]) });
   return id;
 };
 const toolResult = (id, content) =>
@@ -46,7 +58,7 @@ process.on("SIGINT", () => {
   process.exit(130);
 });
 
-emit({ type: "system", subtype: "init", cwd: process.cwd(), model: "fake-agent", tools: ["Read", "Edit"] });
+emit({ type: "system", subtype: "init", cwd: process.cwd(), model, tools: ["Read", "Edit"] });
 if (resumeId) say(`Resuming session ${resumeId}.`);
 
 let turns = 0;

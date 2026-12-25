@@ -1,3 +1,4 @@
+import { codexCost } from "./pricing.js";
 import { plainLog, truncate, type AgentEvent, type ParsedLine, type StreamParser } from "./types.js";
 
 /**
@@ -7,6 +8,7 @@ import { plainLog, truncate, type AgentEvent, type ParsedLine, type StreamParser
  */
 export class CodexParser implements StreamParser {
   private lastMessage = "";
+  private turns = 0;
 
   parse(line: string): ParsedLine {
     let e: Record<string, any>;
@@ -26,14 +28,17 @@ export class CodexParser implements StreamParser {
       case "item.completed":
         return { events: this.item(e.item ?? {}) };
 
-      case "turn.completed":
+      case "turn.completed": {
+        const cost = codexCost(e.usage ?? {});
         return {
+          ...(cost !== undefined ? { usage: { kind: "total" as const, key: `turn-${++this.turns}`, costUsd: cost } } : {}),
           final: { isError: false, summary: this.lastMessage },
           events: [
             { kind: "cost", payload: { usage: e.usage } },
             { kind: "status", payload: { state: "agent_finished", isError: false, summary: truncate(this.lastMessage) } },
           ],
         };
+      }
 
       case "turn.failed":
       case "error": {

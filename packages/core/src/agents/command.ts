@@ -20,6 +20,8 @@ export interface AgentCommandOptions {
    * run arbitrary shell commands; `bypassPermissions` allows everything. Sandboxing comes later.
    */
   claudePermissionMode?: string;
+  /** Claude Code stops itself past this spend (`--max-budget-usd`); Shipyard also enforces it. */
+  maxBudgetUsd?: number;
 }
 
 export function buildAgentCommand(agent: AgentKind, opts: AgentCommandOptions): AgentCommand {
@@ -34,6 +36,7 @@ export function buildAgentCommand(agent: AgentKind, opts: AgentCommandOptions): 
       opts.claudePermissionMode ?? process.env.SHIPYARD_CLAUDE_PERMISSION_MODE ?? "acceptEdits",
     ];
     if (opts.sessionId) args.push("--resume", opts.sessionId);
+    if (opts.maxBudgetUsd !== undefined) args.push("--max-budget-usd", opts.maxBudgetUsd.toFixed(2));
     return { command: opts.bin ?? process.env.SHIPYARD_CLAUDE_BIN ?? "claude", args, parser: new ClaudeCodeParser() };
   }
 

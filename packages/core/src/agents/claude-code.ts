@@ -44,8 +44,11 @@ export class ClaudeCodeParser implements StreamParser {
         }
         return { sessionId, events: [] };
 
-      case "assistant":
-        return { sessionId, events: this.assistant(e.message?.content ?? []) };
+      case "assistant": {
+        const m = e.message ?? {};
+        const usage = m.usage && m.id ? { kind: "claude" as const, messageId: m.id, model: m.model, usage: m.usage } : undefined;
+        return { sessionId, usage, events: this.assistant(m.content ?? []) };
+      }
 
       case "user":
         return { sessionId, events: this.toolResults(e.message?.content ?? []) };

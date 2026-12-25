@@ -7,7 +7,7 @@ import type { Db } from "../db/client.js";
 import { cards, repos, type AgentKind, type Card } from "../db/schema.js";
 import { appendEvents, CARD_EVENTS_CHANNEL } from "../events/store.js";
 import { changedFiles, commitAll } from "../git/diff.js";
-import { fastForward, rebaseOnto } from "../git/merge.js";
+import { fastForward, NotFastForwardError, rebaseOnto } from "../git/merge.js";
 import { createWorktree, removeWorktree } from "../git/worktrees.js";
 import { CARD_WORKFLOW, type CardRunInput } from "./runs.js";
 
@@ -123,41 +123,48 @@ export function cardWorkflow(deps: CardWorkflowDeps) {
       if (decision.status === "rejected") return { outcome: "sent_back" };
       if (decision.status !== "approved") return { outcome: "expired" };
 
-      // 5. Rebase onto the latest base. A conflict sends the card back to review with a badge.
-      const rebase = await ctx.step(`rebase:${round}`, async () => {
-        const r = await rebaseOnto(wt.path, first.baseBranch);
-        if (!r.ok) {
-          await transition(db, cardId, ["needs_review"], "needs_review", { conflictFiles: r.conflicts }, {
-            conflict: true,
-            files: r.conflicts,
-          });
-        }
-        return r;
-      });
-      if (!rebase.ok) continue;
-
-      // 6. Merge, exactly once: the processed key and the card's "done" commit together.
-      const merged = await ctx.once("merge", async (client) => {
-        const ff = await fastForward(repo.path, first.baseBranch, wt.branch);
-        await client.query(
-          `UPDATE cards SET status = 'done', conflict_files = NULL, feedback = NULL, finished_at = now(), updated_at = now()
-            WHERE id = $1`,
-          [cardId],
+      // 5. Rebase onto the latest base and fast-forward it, exactly once per round. A per-repo
+      //    advisory lock (held by this transaction) makes concurrent approvals take turns, so
+      //    each rebase sees the previous merge. A conflict is recorded in the same transaction.
+      let outcome: MergeOutcome;
+      try {
+        outcome = await ctx.once(
+          `merge:${round}`,
+          async (client) => {
+            await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`shipyard-merge:${repo.id}`]);
+            const rebase = await rebaseOnto(wt.path, first.baseBranch);
+            if (!rebase.ok) {
+              await recordCardEvent(client, cardId, `UPDATE cards SET conflict_files = $2::jsonb, updated_at = now() WHERE id = $1`, [
+                JSON.stringify(rebase.conflicts),
+              ], { state: "needs_review", conflict: true, files: rebase.conflicts });
+              return { merged: false as const, conflicts: rebase.conflicts };
+            }
+            let ff;
+            try {
+              ff = await fastForward(repo.path, first.baseBranch, wt.branch);
+            } catch (err) {
+              // The base moved between rebase and merge (someone pushed to it): rebase again.
+              if (err instanceof NotFastForwardError) throw new RetryableError(err.message);
+              throw err;
+            }
+            await recordCardEvent(
+              client,
+              cardId,
+              `UPDATE cards SET status = 'done', conflict_files = NULL, feedback = NULL, finished_at = now(), updated_at = now()
+                WHERE id = $1`,
+              [],
+              { state: "done", merged: ff.sha, alreadyMerged: ff.alreadyMerged, into: first.baseBranch },
+            );
+            return { merged: true as const, sha: ff.sha, alreadyMerged: ff.alreadyMerged };
+          },
+          { retry: { maxAttempts: 5, baseMs: 500 } },
         );
-        await client.query(
-          `WITH s AS (UPDATE cards SET event_seq = event_seq + 1 WHERE id = $1 RETURNING event_seq)
-           INSERT INTO card_events (card_id, seq, kind, payload)
-           SELECT $1, event_seq, 'status', $2::jsonb FROM s`,
-          [cardId, JSON.stringify({ state: "done", merged: ff.sha, alreadyMerged: ff.alreadyMerged, into: first.baseBranch })],
-        );
-        await client.query(`SELECT pg_notify($1, $2), pg_notify($3, $4)`, [
-          CARDS_CHANNEL,
-          cardId,
-          CARD_EVENTS_CHANNEL,
-          JSON.stringify({ cardId }),
-        ]);
-        return ff;
-      });
+      } catch (err) {
+        if ((err as Error)?.name !== "StepFailedError") throw err;
+        return failCard(ctx, deps, cardId, `merge failed: ${(err as Error).message}`.slice(0, 500), ["needs_review"]);
+      }
+      if (!outcome.merged) continue;
+      const merged = { sha: outcome.sha, alreadyMerged: outcome.alreadyMerged };
 
       // 7. The branch is merged: drop the worktree and the branch.
       await ctx.step("cleanup", async () => {
@@ -170,9 +177,45 @@ export function cardWorkflow(deps: CardWorkflowDeps) {
   });
 }
 
-async function failCard(ctx: StepContext, deps: CardWorkflowDeps, cardId: string, reason: string): Promise<CardRunResult> {
+type MergeOutcome =
+  | { merged: true; sha: string; alreadyMerged: boolean }
+  | { merged: false; conflicts: string[] };
+
+/**
+ * Inside a transaction we already hold (ctx.once): update the card, append a status event with
+ * the next seq, and notify board and log listeners on commit.
+ */
+async function recordCardEvent(
+  client: { query: (q: string, params?: unknown[]) => Promise<unknown> },
+  cardId: string,
+  update: string,
+  params: unknown[],
+  payload: Record<string, unknown>,
+): Promise<void> {
+  await client.query(update, [cardId, ...params]);
+  await client.query(
+    `WITH s AS (UPDATE cards SET event_seq = event_seq + 1 WHERE id = $1 RETURNING event_seq)
+     INSERT INTO card_events (card_id, seq, kind, payload)
+     SELECT $1, event_seq, 'status', $2::jsonb FROM s`,
+    [cardId, JSON.stringify(payload)],
+  );
+  await client.query(`SELECT pg_notify($1, $2), pg_notify($3, $4)`, [
+    CARDS_CHANNEL,
+    cardId,
+    CARD_EVENTS_CHANNEL,
+    JSON.stringify({ cardId }),
+  ]);
+}
+
+async function failCard(
+  ctx: StepContext,
+  deps: CardWorkflowDeps,
+  cardId: string,
+  reason: string,
+  from: Card["status"][] = ["running"],
+): Promise<CardRunResult> {
   await ctx.step("mark-failed", () =>
-    transition(deps.db, cardId, ["running"], "failed", { failureReason: reason, finishedAt: "now", agentPid: null }, { reason }).then(
+    transition(deps.db, cardId, from, "failed", { failureReason: reason, finishedAt: "now", agentPid: null }, { reason }).then(
       () => null,
     ),
   );

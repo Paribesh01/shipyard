@@ -1,5 +1,6 @@
 "use client";
 
+import { GitPullRequest } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -104,6 +105,12 @@ function PanelBody({ card }: { card: Card }) {
           {card.status === "needs_review" && (
             <Button size="sm" nativeButton={false} render={<Link href={`/review/${card.id}`} />}>
               Review diff
+            </Button>
+          )}
+          {card.prUrl && (
+            <Button size="sm" variant="outline" nativeButton={false} render={<a href={card.prUrl} target="_blank" rel="noreferrer" />}>
+              <GitPullRequest /> PR #{card.prNumber}
+              {card.prState === "open" ? " (open)" : card.prState === "merged" ? " (merged)" : card.prState === "closed" ? " (closed)" : ""}
             </Button>
           )}
           {card.status === "backlog" && (

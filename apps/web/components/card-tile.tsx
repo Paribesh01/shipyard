@@ -1,7 +1,7 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import { GitMerge, Link2 } from "lucide-react";
+import { GitMerge, GitPullRequest, Link2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { Card } from "@/lib/api";
 import { useNow } from "@/lib/hooks";
@@ -54,6 +54,21 @@ export function CardTile({
         <span className="tabular-nums">{elapsed(card, now)}</span>
         <span className="tabular-nums">${card.costUsd.toFixed(2)}</span>
         {card.attempt > 1 && <span>try {card.attempt}</span>}
+        {card.prNumber && (card.prState === "open" || card.prState === "merged") && (
+          <a
+            href={card.prUrl ?? undefined}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className={cn(
+              "inline-flex items-center gap-1 hover:underline",
+              card.prState === "open" ? "text-sky-300" : "text-violet-300",
+            )}
+          >
+            <GitPullRequest className="size-3" /> #{card.prNumber}
+          </a>
+        )}
       </div>
 
       {(blockedBy.length > 0 || card.conflictFiles?.length || card.failureReason) && (

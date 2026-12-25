@@ -10,6 +10,7 @@ const runtime = await startRuntime({
   maxConcurrent: config.maxConcurrentAgents,
   bins: config.bins,
   leaseMs: config.leaseMs,
+  prPollMs: config.prPollMs,
   github: new GitHub({ apiUrl: config.githubApiUrl }),
   log: (m) => console.log(m),
 });

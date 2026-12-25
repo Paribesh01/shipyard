@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, GitMerge, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, GitMerge, GitPullRequest, TriangleAlert, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -16,6 +16,7 @@ export default function ReviewPage() {
   const { id } = useParams<{ id: string }>();
   const [initial, setInitial] = useState<Card | null>(null);
   const [diff, setDiff] = useState<CardDiff | null>(null);
+  const [github, setGithub] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -24,13 +25,18 @@ export default function ReviewPage() {
     api.diff(id).then(setDiff, (err) => setError(err.message));
   }, [id]);
 
+  // GitHub repos open a pull request on approve instead of merging here.
+  useEffect(() => {
+    if (initial) api.repos().then((rs) => setGithub(rs.find((r) => r.id === initial.repoId)?.github ?? null), () => setGithub(null));
+  }, [initial]);
+
   const initialList = useMemo(() => (initial ? [initial] : []), [initial]);
   const live = useBoard(initial?.repoId ?? null, initialList);
   const card = live.find((c) => c.id === id) ?? initial;
 
   if (error && !card) return <Shell>{<p className="text-sm text-red-400">{error}</p>}</Shell>;
-  if (!card || !diff) return <Shell>{<p className="text-sm text-muted-foreground">Loading…</p>}</Shell>;
-  return <Review card={card} diff={diff} />;
+  if (!card || !diff || github === undefined) return <Shell>{<p className="text-sm text-muted-foreground">Loading…</p>}</Shell>;
+  return <Review card={card} diff={diff} github={github} />;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -44,7 +50,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Review({ card, diff }: { card: Card; diff: CardDiff }) {
+function Review({ card, diff, github }: { card: Card; diff: CardDiff; github: string | null }) {
   const [view, setView] = useState<"split" | "unified">("split");
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,6 +63,12 @@ function Review({ card, diff }: { card: Card; diff: CardDiff }) {
 
   const reviewable = card.status === "needs_review";
   const conflict = card.conflictFiles?.length ? card.conflictFiles : null;
+  const prOpen = card.prState === "open";
+  const approveLabel = !github
+    ? "Approve and merge"
+    : card.prNumber && card.prState !== "closed"
+      ? `Approve and update PR #${card.prNumber}`
+      : "Approve and open PR";
 
   async function act(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -76,7 +88,7 @@ function Review({ card, diff }: { card: Card; diff: CardDiff }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-xl font-semibold">{card.title}</h1>
-            <StatusBadge card={card} merging={approved && reviewable && !conflict} />
+            <StatusBadge card={card} merging={approved && reviewable && !conflict && !prOpen} github={Boolean(github)} />
             {card.attempt > 1 && <Badge variant="outline">try {card.attempt}</Badge>}
           </div>
           <p className="mt-1 font-mono text-xs text-muted-foreground">
@@ -97,17 +109,23 @@ function Review({ card, diff }: { card: Card; diff: CardDiff }) {
         </div>
 
         <div className="grid w-full gap-2 sm:w-80">
-          <Button
-            disabled={!reviewable || busy || (approved && !conflict)}
-            onClick={() =>
-              act(async () => {
-                await api.approve(card.id);
-                setApproved(true);
-              })
-            }
-          >
-            <GitMerge /> Approve and merge
-          </Button>
+          {prOpen && card.prUrl ? (
+            <Button nativeButton={false} render={<a href={card.prUrl} target="_blank" rel="noreferrer" />}>
+              <GitPullRequest /> View PR #{card.prNumber} on GitHub <ExternalLink className="opacity-60" />
+            </Button>
+          ) : (
+            <Button
+              disabled={!reviewable || busy || (approved && !conflict)}
+              onClick={() =>
+                act(async () => {
+                  await api.approve(card.id);
+                  setApproved(true);
+                })
+              }
+            >
+              {github ? <GitPullRequest /> : <GitMerge />} {approveLabel}
+            </Button>
+          )}
           <Textarea
             placeholder="What should the agent change? It resumes the same session with this note."
             value={comment}
@@ -145,7 +163,28 @@ function Review({ card, diff }: { card: Card; diff: CardDiff }) {
           </div>
         </div>
       )}
-      {card.status === "done" && (
+      {prOpen && reviewable && card.prUrl && (
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-sm text-sky-200">
+          <GitPullRequest className="size-4 shrink-0" />
+          <span>
+            <a href={card.prUrl} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">
+              Pull request #{card.prNumber}
+            </a>{" "}
+            is open on GitHub. The card moves to Done when it is merged there. Send it back to have the agent push more changes
+            to the same PR.
+          </span>
+        </div>
+      )}
+      {card.status === "done" && card.prState === "merged" && card.prUrl && (
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+          <Check className="size-4" /> Merged into {card.baseBranch} on GitHub via{" "}
+          <a href={card.prUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            PR #{card.prNumber}
+          </a>
+          .
+        </div>
+      )}
+      {card.status === "done" && card.prState !== "merged" && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
           <Check className="size-4" /> Merged into {card.baseBranch}.
         </div>
@@ -200,8 +239,9 @@ function Review({ card, diff }: { card: Card; diff: CardDiff }) {
   );
 }
 
-function StatusBadge({ card, merging }: { card: Card; merging: boolean }) {
-  if (merging) return <Badge variant="secondary">merging…</Badge>;
+function StatusBadge({ card, merging, github }: { card: Card; merging: boolean; github: boolean }) {
+  if (merging) return <Badge variant="secondary">{github ? "opening PR…" : "merging…"}</Badge>;
+  if (card.prState === "open" && card.status === "needs_review") return <Badge variant="secondary">PR open</Badge>;
   if (card.conflictFiles?.length && card.status === "needs_review") return <Badge variant="destructive">conflict</Badge>;
   const label = card.status.replace("_", " ");
   return <Badge variant={card.status === "failed" ? "destructive" : "secondary"}>{label}</Badge>;

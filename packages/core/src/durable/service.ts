@@ -4,6 +4,7 @@ import type { GitHub } from "../github/client.js";
 import { repos, type AgentKind } from "../db/schema.js";
 import { scheduleCards } from "../cards/scheduler.js";
 import { pruneWorktrees } from "../git/worktrees.js";
+import { syncPullRequests } from "../github/sync.js";
 import { AgentRegistry, cardWorkflow, SHUTDOWN } from "./card-workflow.js";
 import { CARD_QUEUE } from "./runs.js";
 
@@ -28,6 +29,8 @@ export interface ShipyardRuntimeOptions {
   log?: (msg: string) => void;
   /** GitHub client for repos cloned from GitHub. */
   github?: GitHub;
+  /** How often open pull requests are checked (with the scheduler). Default 30 s. */
+  prPollMs?: number;
 }
 
 export interface ShipyardRuntime {
@@ -114,6 +117,27 @@ export async function startRuntime(opts: ShipyardRuntimeOptions): Promise<Shipya
   };
   if (opts.scheduler !== false) void loop();
 
+  // Cards waiting on a pull request move on when it is merged or closed on GitHub.
+  let prTimer: NodeJS.Timeout | null = null;
+  let syncing: Promise<void> | null = null;
+  const github = opts.github;
+  if (github && opts.scheduler !== false) {
+    const syncPrs = async () => {
+      if (stopped) return;
+      syncing = syncPullRequests(opts.db, github)
+        .then((res) => {
+          for (const r of res) if (r.result !== "open") log(`card ${r.cardId}: pull request #${r.pr} ${r.result}`);
+        })
+        .catch((err) => log(`pull request check failed: ${err instanceof Error ? err.message : err}`))
+        .finally(() => {
+          syncing = null;
+        });
+      await syncing;
+      if (!stopped) prTimer = setTimeout(syncPrs, opts.prPollMs ?? 30_000);
+    };
+    prTimer = setTimeout(syncPrs, Math.min(opts.prPollMs ?? 30_000, 2000));
+  }
+
   return {
     poke() {
       if (!stopped && opts.scheduler !== false) void tick();
@@ -121,7 +145,9 @@ export async function startRuntime(opts: ShipyardRuntimeOptions): Promise<Shipya
     async stop() {
       stopped = true;
       if (timer) clearTimeout(timer);
+      if (prTimer) clearTimeout(prTimer);
       await ticking;
+      await syncing;
       // Stop agents first: their runs stay "running" and are resumed after the lease expires.
       await agents.abortAll(SHUTDOWN, (opts.graceMs ?? 10_000) + 2000);
       if (worker) await Promise.race([worker.stop(), new Promise((r) => setTimeout(r, 2000))]);

@@ -6,6 +6,7 @@ export * from "./git/diff.js";
 export * from "./git/merge.js";
 export * from "./github/client.js";
 export * from "./github/clone.js";
+export * from "./github/sync.js";
 export * from "./agents/types.js";
 export * from "./agents/pricing.js";
 export * from "./agents/claude-code.js";

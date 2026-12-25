@@ -1,8 +1,9 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { approveCard, CardStateError, sendBackCard } from "../src/cards/actions.js";
+import { approveCard, CardStateError, retryCard, sendBackCard } from "../src/cards/actions.js";
 import { repos } from "../src/db/schema.js";
 import { startRuntime, type ShipyardRuntime } from "../src/durable/service.js";
 import { listEvents } from "../src/events/store.js";
@@ -31,6 +32,7 @@ beforeAll(async () => {
     bins: fakeBins,
     env: { ...process.env, FAKE_AGENT_DELAY_MS: "20" },
     github: gh.client,
+    prPollMs: 100,
     pollMs: 50,
     leaseMs: 5000,
     heartbeatMs: 1000,
@@ -105,5 +107,54 @@ describe("cards in a GitHub repo", () => {
     });
     expect(second.prNumber).toBe(first.prNumber);
     expect(gh.pulls.length).toBe(before);
+  });
+
+  it("moves the card to Done when its pull request is merged on GitHub", async () => {
+    const c = await newCard(t.db, repoId, "add changelog [file:CHANGELOG.md]");
+    await waitForStatus(t.db, c.id, "needs_review");
+    await approveCard(t.db, c.id);
+    const open = await waitFor("pr", async () => {
+      const row = await card(t.db, c.id);
+      return row.prState === "open" ? row : null;
+    });
+    const clone = open.worktreePath!.split("/.shipyard/")[0]!;
+
+    await gh.merge(open.prNumber!);
+    const done = await waitForStatus(t.db, c.id, "done");
+    expect(done.prState).toBe("merged");
+    await waitFor("cleanup", async () => (await card(t.db, c.id)).worktreePath === null);
+    expect(existsSync(`${clone}/.shipyard/${c.id}`)).toBe(false);
+    expect(await git(clone, ["branch", "--list", `agent/${c.id}`])).toBe("");
+    expect(await originLog("main")).toContain("add changelog");
+    const merged = (await listEvents(t.db, c.id)).filter((e) => e.payload.state === "done");
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.payload).toMatchObject({ pr: open.prNumber, into: "main" });
+  });
+
+  it("fails the card when its pull request is closed, and Retry opens a new one", async () => {
+    const c = await newCard(t.db, repoId, "try a thing [file:thing.md]");
+    await waitForStatus(t.db, c.id, "needs_review");
+    await approveCard(t.db, c.id);
+    const open = await waitFor("pr", async () => {
+      const row = await card(t.db, c.id);
+      return row.prState === "open" ? row : null;
+    });
+
+    gh.close(open.prNumber!);
+    const failed = await waitForStatus(t.db, c.id, "failed");
+    expect(failed.failureReason).toBe(`pull request #${open.prNumber} was closed without merging`);
+    expect(failed.prState).toBe("closed");
+
+    await retryCard(t.db, c.id);
+    await waitFor("review again", async () => {
+      const row = await card(t.db, c.id);
+      return row.status === "needs_review" && row.attempt === 2 ? row : null;
+    });
+    await approveCard(t.db, c.id);
+    const reopened = await waitFor("new pr", async () => {
+      const row = await card(t.db, c.id);
+      return row.prState === "open" ? row : null;
+    });
+    expect(reopened.prNumber).not.toBe(open.prNumber);
   });
 });

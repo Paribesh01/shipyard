@@ -25,6 +25,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
       maxConcurrent: config.maxConcurrentAgents,
       bins: config.bins,
       leaseMs: config.leaseMs,
+      prPollMs: config.prPollMs,
       github: this.gh,
       log: (m) => this.log.log(m),
     });

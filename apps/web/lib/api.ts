@@ -18,6 +18,25 @@ export interface Repo {
   name: string;
   path: string;
   defaultBranch: string;
+  /** "owner/name" when cloned from GitHub: approving opens a pull request. */
+  github: string | null;
+}
+
+export interface GitHubStatus {
+  connected: boolean;
+  login?: string;
+  source?: "option" | "env" | "gh";
+  error?: string;
+}
+
+export interface GitHubRepo {
+  fullName: string;
+  name: string;
+  owner: string;
+  private: boolean;
+  description: string | null;
+  defaultBranch: string;
+  pushedAt: string | null;
 }
 
 export interface Card {
@@ -37,6 +56,9 @@ export interface Card {
   feedback: string | null;
   conflictFiles: string[] | null;
   failureReason: string | null;
+  prNumber: number | null;
+  prUrl: string | null;
+  prState: "open" | "merged" | "closed" | null;
   agentPid: number | null;
   startedAt: string | null;
   finishedAt: string | null;
@@ -80,6 +102,9 @@ const post = <T,>(path: string, body?: unknown) =>
 export const api = {
   repos: () => request<Repo[]>("/repos"),
   addRepo: (path: string) => post<Repo>("/repos", { path }),
+  addGitHubRepo: (fullName: string) => post<Repo>("/repos", { github: fullName }),
+  githubStatus: () => request<GitHubStatus>("/github/status"),
+  githubRepos: () => request<GitHubRepo[]>("/github/repos"),
   cards: (repoId: string) => request<Card[]>(`/cards?repoId=${repoId}`),
   card: (id: string) => request<Card>(`/cards/${id}`),
   diff: (id: string) => request<CardDiff>(`/cards/${id}/diff`),

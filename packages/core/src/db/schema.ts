@@ -37,6 +37,8 @@ export const repos = pgTable("repos", {
   name: text("name").notNull(),
   path: text("path").notNull().unique(),
   defaultBranch: text("default_branch").notNull().default("main"),
+  /** "owner/name" for a repo cloned from GitHub: approving a card opens a pull request. */
+  github: text("github").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -69,6 +71,11 @@ export const cards = pgTable(
     summary: text("summary"),
     /** Set when an approve could not rebase cleanly: the files in conflict. */
     conflictFiles: jsonb("conflict_files").$type<string[]>(),
+    /** GitHub repos: the card's pull request. */
+    prNumber: integer("pr_number"),
+    prUrl: text("pr_url"),
+    /** "open" while the pushed branch waits on GitHub; null after a send back (not pushed yet). */
+    prState: text("pr_state").$type<"open" | "merged" | "closed">(),
     /** Run attempts: bumped each time the card is (re)queued into a new durable run. */
     attempt: integer("attempt").notNull().default(0),
     /** Process group of the running agent, so a new worker can kill an orphan after a crash. */

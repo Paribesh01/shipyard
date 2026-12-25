@@ -9,6 +9,8 @@ import { appendEvents, CARD_EVENTS_CHANNEL } from "../events/store.js";
 import { changedFiles, commitAll } from "../git/diff.js";
 import { fastForward, NotFastForwardError, rebaseOnto } from "../git/merge.js";
 import { createWorktree, removeWorktree } from "../git/worktrees.js";
+import { GitHub } from "../github/client.js";
+import { fetchBranch } from "../github/clone.js";
 import { CARD_WORKFLOW, type CardRunInput } from "./runs.js";
 
 /** Abort reason: the process is shutting down; the run resumes on the next start. */
@@ -29,6 +31,8 @@ export interface CardWorkflowDeps {
   /** How often a running agent checks whether its card was cancelled. Default 1 s. */
   cancelPollMs?: number;
   agents: AgentRegistry;
+  /** For repos cloned from GitHub. Default: a client using GITHUB_TOKEN or `gh`. */
+  github?: GitHub;
 }
 
 /** Agents running in this process, so shutdown can stop them all. */
@@ -76,6 +80,7 @@ export type CardRunResult =
 export function cardWorkflow(deps: CardWorkflowDeps) {
   return defineWorkflow<CardRunInput, CardRunResult>(CARD_WORKFLOW, async (ctx, input) => {
     const { db } = deps;
+    const gh = deps.github ?? new GitHub();
     const cardId = input.cardId;
     const first = await getCard(db, cardId);
     if (!first) return { outcome: "missing" };
@@ -84,6 +89,8 @@ export function cardWorkflow(deps: CardWorkflowDeps) {
 
     // 1. Worktree (idempotent: a replay reuses it and keeps the agent's edits).
     const wt = await ctx.step("prepare-worktree", async () => {
+      // A GitHub repo starts each card from GitHub's latest base (a resent card keeps its branch).
+      if (repo.github) await fetchBranch(gh, repo.path, first.baseBranch);
       const w = await createWorktree(repo.path, cardId, first.baseBranch);
       await db.update(cards).set({ branch: w.branch, worktreePath: w.path }).where(eq(cards.id, cardId));
       return w;

@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
-import { startRuntime, type Db, type ShipyardRuntime } from "@shipyard/core";
+import { startRuntime, type Db, type GitHub, type ShipyardRuntime } from "@shipyard/core";
 import { config } from "./config.js";
-import { DB } from "./db.module.js";
+import { DB, GITHUB } from "./db.module.js";
 
 /**
  * The scheduler and the AgentOS worker, inside the API process unless SHIPYARD_EMBED_WORKER=0
@@ -12,7 +12,10 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
   private readonly log = new Logger("Runtime");
   private runtime: ShipyardRuntime | null = null;
 
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(GITHUB) private readonly gh: GitHub,
+  ) {}
 
   async onApplicationBootstrap() {
     if (!config.embedWorker) return;
@@ -22,6 +25,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
       maxConcurrent: config.maxConcurrentAgents,
       bins: config.bins,
       leaseMs: config.leaseMs,
+      github: this.gh,
       log: (m) => this.log.log(m),
     });
     this.log.log(`scheduler and worker started (max ${config.maxConcurrentAgents} agents)`);

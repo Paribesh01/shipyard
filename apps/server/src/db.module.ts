@@ -1,13 +1,17 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
-import { createDb, type Db } from "@shipyard/core";
+import { createDb, GitHub, type Db } from "@shipyard/core";
 import { config } from "./config.js";
 
 export const DB = Symbol("DB");
+export const GITHUB = Symbol("GITHUB");
 
 @Global()
 @Module({
-  providers: [{ provide: DB, useFactory: () => createDb(config.databaseUrl) }],
-  exports: [DB],
+  providers: [
+    { provide: DB, useFactory: () => createDb(config.databaseUrl) },
+    { provide: GITHUB, useFactory: () => new GitHub({ apiUrl: config.githubApiUrl }) },
+  ],
+  exports: [DB, GITHUB],
 })
 export class DbModule implements OnApplicationShutdown {
   constructor(@Inject(DB) private readonly db: Db) {}

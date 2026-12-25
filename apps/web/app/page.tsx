@@ -2,11 +2,12 @@
 
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AddRepoDialog } from "@/components/add-repo-dialog";
 import { Board } from "@/components/board";
+import { GithubIcon } from "@/components/github-icon";
 import { CardPanel } from "@/components/card-panel";
 import { NewCardDialog } from "@/components/new-card-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { api, type Card, type Repo } from "@/lib/api";
 import { useBoard } from "@/lib/hooks";
 
@@ -57,7 +58,6 @@ export default function Home() {
             setRepos((prev) => [...prev.filter((p) => p.id !== r.id), r]);
             setRepoId(r.id);
           }}
-          onError={setError}
         />
         <div className="ml-auto flex items-center gap-3">
           {error && <span className="max-w-md truncate text-xs text-red-400">{error}</span>}
@@ -73,7 +73,7 @@ export default function Home() {
         <Board cards={cards} onOpen={setSelected} onError={setError} />
       ) : (
         <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-          Add a local git repo to start.
+          Add a repo from GitHub or a local folder to start.
         </div>
       )}
 
@@ -97,9 +97,9 @@ function RepoPicker(props: {
   repoId: string | null;
   onPick: (id: string) => void;
   onAdded: (r: Repo) => void;
-  onError: (message: string) => void;
 }) {
-  const [path, setPath] = useState("");
+  const [adding, setAdding] = useState(false);
+  const current = props.repos.find((r) => r.id === props.repoId);
 
   return (
     <div className="flex items-center gap-2">
@@ -116,23 +116,21 @@ function RepoPicker(props: {
           ))}
         </select>
       )}
-      <form
-        className="flex items-center gap-2"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          try {
-            props.onAdded(await api.addRepo(path));
-            setPath("");
-          } catch (err) {
-            props.onError(err instanceof Error ? err.message : String(err));
-          }
-        }}
-      >
-        <Input className="w-72" placeholder="/path/to/a/local/git/repo" value={path} onChange={(e) => setPath(e.target.value)} />
-        <Button type="submit" size="sm" variant="outline" disabled={!path}>
-          Add repo
-        </Button>
-      </form>
+      {current?.github && (
+        <a
+          href={`https://github.com/${current.github}`}
+          target="_blank"
+          rel="noreferrer"
+          className="text-muted-foreground hover:text-foreground"
+          title="Open on GitHub"
+        >
+          <GithubIcon />
+        </a>
+      )}
+      <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+        <Plus /> Add repo
+      </Button>
+      <AddRepoDialog open={adding} onOpenChange={setAdding} added={props.repos} onAdded={props.onAdded} />
     </div>
   );
 }

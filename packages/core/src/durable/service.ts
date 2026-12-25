@@ -1,5 +1,6 @@
 import { startWorker, type AgentOSWorker, type Logger } from "@paribeshn/agentos-worker";
 import type { Db } from "../db/client.js";
+import type { GitHub } from "../github/client.js";
 import { repos, type AgentKind } from "../db/schema.js";
 import { scheduleCards } from "../cards/scheduler.js";
 import { pruneWorktrees } from "../git/worktrees.js";
@@ -25,6 +26,8 @@ export interface ShipyardRuntimeOptions {
   /** Start the scheduler (move queued cards to running). Default true. */
   scheduler?: boolean;
   log?: (msg: string) => void;
+  /** GitHub client for repos cloned from GitHub. */
+  github?: GitHub;
 }
 
 export interface ShipyardRuntime {
@@ -63,6 +66,7 @@ export async function startRuntime(opts: ShipyardRuntimeOptions): Promise<Shipya
           graceMs: opts.graceMs,
           cancelPollMs: opts.cancelPollMs,
           agents,
+          github: opts.github,
         }),
       ],
       builtinTools: false,

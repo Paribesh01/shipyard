@@ -5,6 +5,25 @@ import { appendEvents } from "../events/store.js";
 
 export const CARDS_CHANNEL = "cards";
 
+export type CardPatch = Partial<
+  Pick<
+    Card,
+    | "branch"
+    | "worktreePath"
+    | "failureReason"
+    | "sessionId"
+    | "runId"
+    | "summary"
+    | "conflictFiles"
+    | "feedback"
+    | "costUsd"
+    | "agentPid"
+  >
+> & {
+  startedAt?: "now" | null;
+  finishedAt?: "now" | null;
+};
+
 /**
  * Move a card to `to` only if it is currently in one of `from`. Returns the updated card, or null
  * if another process got there first. Writes a status event and tells board listeners.
@@ -14,10 +33,7 @@ export async function transition(
   cardId: string,
   from: CardStatus[],
   to: CardStatus,
-  patch: Partial<Pick<Card, "branch" | "worktreePath" | "failureReason" | "sessionId" | "runId">> & {
-    startedAt?: "now" | null;
-    finishedAt?: "now" | null;
-  } = {},
+  patch: CardPatch = {},
   detail: Record<string, unknown> = {},
 ): Promise<Card | null> {
   const { startedAt, finishedAt, ...rest } = patch;
@@ -40,4 +56,9 @@ export async function transition(
 
 export async function notifyCardChanged(db: Db, cardId: string): Promise<void> {
   await db.execute(sql`select pg_notify(${CARDS_CHANNEL}, ${cardId})`);
+}
+
+export async function getCard(db: Db, cardId: string): Promise<Card | null> {
+  const [row] = await db.select().from(cards).where(eq(cards.id, cardId));
+  return row ?? null;
 }

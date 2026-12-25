@@ -63,6 +63,8 @@ export const cards = pgTable(
     /** Links the card to its durable AgentOS run. */
     runId: text("run_id"),
     failureReason: text("failure_reason"),
+    /** Reviewer comment from the last "send back", given to the agent on its next attempt. */
+    feedback: text("feedback"),
     /** The agent's final message from its last run. */
     summary: text("summary"),
     /** Set when an approve could not rebase cleanly: the files in conflict. */

@@ -6,3 +6,5 @@ export * from "./agents/types.js";
 export * from "./agents/claude-code.js";
 export * from "./agents/codex.js";
 export * from "./events/store.js";
+export * from "./agents/command.js";
+export * from "./agents/runner.js";

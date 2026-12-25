@@ -100,7 +100,7 @@ export const cardEvents = pgTable(
       .references(() => cards.id, { onDelete: "cascade" }),
     seq: integer("seq").notNull(),
     kind: eventKind("kind").notNull(),
-    payload: jsonb("payload").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("card_events_card_seq").on(t.cardId, t.seq)],

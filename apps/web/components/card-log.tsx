@@ -10,7 +10,7 @@ export function CardLog({ events, connected }: { events: CardEvent[]; connected:
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2 text-xs text-zinc-500">
+      <div className="flex items-center justify-between border-b border-border px-4 py-2 text-xs text-zinc-500">
         <span>{events.length} events</span>
         <span className="flex items-center gap-1.5">
           <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-emerald-400" : "bg-zinc-600"}`} />

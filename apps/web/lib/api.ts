@@ -3,6 +3,15 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100
 export type CardStatus = "backlog" | "queued" | "running" | "needs_review" | "done" | "failed" | "cancelled";
 export type AgentKind = "claude_code" | "codex";
 
+export const COLUMNS: { status: CardStatus; label: string }[] = [
+  { status: "backlog", label: "Backlog" },
+  { status: "queued", label: "Queued" },
+  { status: "running", label: "Running" },
+  { status: "needs_review", label: "Needs review" },
+  { status: "done", label: "Done" },
+  { status: "failed", label: "Failed" },
+];
+
 export interface Repo {
   id: string;
   name: string;
@@ -22,10 +31,16 @@ export interface Card {
   maxMinutes: number;
   maxCostUsd: number;
   costUsd: number;
+  attempt: number;
+  summary: string | null;
+  feedback: string | null;
+  conflictFiles: string[] | null;
   failureReason: string | null;
+  agentPid: number | null;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
+  dependsOn: string[];
 }
 
 export interface CardEvent {
@@ -33,6 +48,14 @@ export interface CardEvent {
   kind: "log" | "tool_call" | "file_change" | "status" | "cost";
   payload: Record<string, unknown>;
   at: string;
+}
+
+export interface CardDiff {
+  base: string;
+  branch: string | null;
+  files: { status: string; path: string }[];
+  diff: string;
+  gone?: boolean;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -48,10 +71,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+const post = <T,>(path: string, body?: unknown) =>
+  request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+
 export const api = {
   repos: () => request<Repo[]>("/repos"),
-  addRepo: (path: string) => request<Repo>("/repos", { method: "POST", body: JSON.stringify({ path }) }),
+  addRepo: (path: string) => post<Repo>("/repos", { path }),
   cards: (repoId: string) => request<Card[]>(`/cards?repoId=${repoId}`),
+  card: (id: string) => request<Card>(`/cards/${id}`),
+  diff: (id: string) => request<CardDiff>(`/cards/${id}/diff`),
   createCard: (input: {
     repoId: string;
     title: string;
@@ -60,7 +88,21 @@ export const api = {
     baseBranch?: string;
     maxMinutes?: number;
     maxCostUsd?: number;
+    dependsOn?: string[];
     queue?: boolean;
-  }) => request<Card>("/cards", { method: "POST", body: JSON.stringify(input) }),
-  queueCard: (id: string) => request<Card>(`/cards/${id}/queue`, { method: "POST" }),
+  }) => post<Card>("/cards", input),
+  move: (id: string, to: "backlog" | "queued" | "cancelled") => post<Card>(`/cards/${id}/move`, { to }),
+  cancel: (id: string) => post<Card>(`/cards/${id}/cancel`),
+  retry: (id: string) => post<Card>(`/cards/${id}/retry`),
+  approve: (id: string) => post<Card>(`/cards/${id}/approve`),
+  sendBack: (id: string, comment: string) => post<Card>(`/cards/${id}/send-back`, { comment }),
 };
+
+/** Where a drag from `from` to `to` is allowed, and what it does. */
+export function dropAction(from: CardStatus, to: CardStatus): "queued" | "backlog" | "cancelled" | null {
+  if (from === to) return null;
+  if (to === "queued" && (from === "backlog" || from === "failed" || from === "cancelled")) return "queued";
+  if (to === "backlog" && from === "queued") return "backlog";
+  if (to === "failed" && ["backlog", "queued", "running", "needs_review"].includes(from)) return "cancelled";
+  return null;
+}

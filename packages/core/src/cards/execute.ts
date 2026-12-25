@@ -8,6 +8,9 @@ import { changedFiles, commitAll } from "../git/diff.js";
 import { createWorktree } from "../git/worktrees.js";
 import { transition } from "./transitions.js";
 
+/** Abort reason meaning "the server is shutting down", as opposed to a cancel. */
+export const SHUTDOWN = "shutdown";
+
 export interface ExecuteOptions {
   /** Per-agent binary overrides (tests use the fake agent). */
   bins?: Partial<Record<AgentKind, string>>;
@@ -37,6 +40,10 @@ export async function executeCard(db: Db, card: Card, opts: ExecuteOptions = {})
     });
     const res = await runAgent({ db, cardId: card.id, cwd: wt.path, ...cmd, env: opts.env, signal: opts.signal });
 
+    if (res.aborted && opts.signal?.reason === SHUTDOWN) {
+      // Server is stopping: hand the card back. Its saved session id lets the next run resume.
+      return transition(db, card.id, ["running"], "queued", {}, { reason: "server shutdown" });
+    }
     if (res.aborted) return fail(db, card, "stopped");
     if (!res.final) return fail(db, card, `agent exited (${res.exitCode ?? res.signal}) without a result`);
     if (res.final.isError || res.exitCode !== 0) {

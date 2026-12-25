@@ -87,3 +87,21 @@ describe("CardWorker", () => {
     expect(peak).toBeGreaterThan(0);
   });
 });
+
+describe("CardWorker shutdown", () => {
+  it("puts a running card back in the queue and keeps its session id", async () => {
+    const card = await queue("long job [fake:loop]");
+    const worker = new CardWorker({ db: t.db, bins, env, concurrency: 1, pollMs: 20 });
+    await worker.start();
+    const deadline = Date.now() + 10_000;
+    let row = card;
+    while (!row.sessionId && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 30));
+      row = (await t.db.query.cards.findFirst({ where: (c, { eq }) => eq(c.id, card.id) }))!;
+    }
+    await worker.stop();
+    row = (await t.db.query.cards.findFirst({ where: (c, { eq }) => eq(c.id, card.id) }))!;
+    expect(row.status).toBe("queued");
+    expect(row.sessionId).toBeTruthy();
+  });
+});

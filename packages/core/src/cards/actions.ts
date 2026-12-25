@@ -21,6 +21,13 @@ export async function queueCard(db: Db, id: string): Promise<Card> {
   return card;
 }
 
+/** Queued → Backlog (dragged back before it started). */
+export async function unqueueCard(db: Db, id: string): Promise<Card> {
+  const card = await transition(db, id, ["queued"], "backlog");
+  if (!card) throw new CardStateError("only queued cards can go back to the backlog");
+  return card;
+}
+
 /**
  * Cancel a card in any active state. A running agent notices within a second, is stopped
  * (SIGINT, then SIGKILL) and cleans its worktree; otherwise the worktree is removed here.

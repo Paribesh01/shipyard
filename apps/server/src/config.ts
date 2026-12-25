@@ -4,6 +4,8 @@ export const config = {
   /** Run the card worker inside the API process (set to 0 to run `worker.ts` separately). */
   embedWorker: process.env.SHIPYARD_EMBED_WORKER !== "0",
   maxConcurrentAgents: Number(process.env.MAX_CONCURRENT_AGENTS ?? 3),
+  /** A crashed process's cards are resumed this long after it died. */
+  leaseMs: Number(process.env.SHIPYARD_LEASE_MS ?? 15_000),
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
   /** Point agents at another binary, e.g. the fake agent for demos without tokens. */
   bins: {

@@ -1,34 +1,39 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
-import { CardWorker, type Db } from "@shipyard/core";
+import { startRuntime, type Db, type ShipyardRuntime } from "@shipyard/core";
 import { config } from "./config.js";
 import { DB } from "./db.module.js";
 
-/** Runs the card worker inside the API process unless SHIPYARD_EMBED_WORKER=0. */
+/**
+ * The scheduler and the AgentOS worker, inside the API process unless SHIPYARD_EMBED_WORKER=0
+ * (then run `worker.ts` separately; any number of either can share the database).
+ */
 @Injectable()
 export class WorkerService implements OnApplicationBootstrap, OnApplicationShutdown {
-  private readonly log = new Logger("Worker");
-  private worker: CardWorker | null = null;
+  private readonly log = new Logger("Runtime");
+  private runtime: ShipyardRuntime | null = null;
 
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async onApplicationBootstrap() {
     if (!config.embedWorker) return;
-    this.worker = new CardWorker({
+    this.runtime = await startRuntime({
       db: this.db,
-      concurrency: config.maxConcurrentAgents,
+      databaseUrl: config.databaseUrl,
+      maxConcurrent: config.maxConcurrentAgents,
       bins: config.bins,
+      leaseMs: config.leaseMs,
       log: (m) => this.log.log(m),
     });
-    await this.worker.start();
-    this.log.log(`embedded worker started (max ${config.maxConcurrentAgents} agents)`);
+    this.log.log(`scheduler and worker started (max ${config.maxConcurrentAgents} agents)`);
   }
 
-  /** Wake the worker right away instead of waiting for its next poll. */
+  /** Schedule right away instead of waiting for the next poll. */
   poke() {
-    this.worker?.poke();
+    this.runtime?.poke();
   }
 
   async onApplicationShutdown() {
-    await this.worker?.stop();
+    // Agents are stopped and their runs stay "running": the next start resumes them.
+    await this.runtime?.stop();
   }
 }

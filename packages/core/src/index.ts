@@ -17,3 +17,6 @@ export * from "./durable/runs.js";
 export * from "./durable/card-workflow.js";
 export * from "./cards/actions.js";
 export * from "./durable/service.js";
+
+// Query helpers from the same drizzle-orm instance as the schema (apps must not mix copies).
+export { and, asc, desc, eq, inArray, sql } from "drizzle-orm";

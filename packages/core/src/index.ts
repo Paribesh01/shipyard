@@ -8,6 +8,7 @@ export * from "./github/client.js";
 export * from "./github/clone.js";
 export * from "./github/device.js";
 export * from "./github/sync.js";
+export * from "./system/check.js";
 export * from "./agents/types.js";
 export * from "./agents/pricing.js";
 export * from "./agents/claude-code.js";

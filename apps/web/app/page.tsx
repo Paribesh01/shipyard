@@ -7,6 +7,7 @@ import { Board } from "@/components/board";
 import { GithubIcon } from "@/components/github-icon";
 import { CardPanel } from "@/components/card-panel";
 import { NewCardDialog } from "@/components/new-card-dialog";
+import { SetupCheck } from "@/components/setup-check";
 import { Button } from "@/components/ui/button";
 import { api, type Card, type Repo } from "@/lib/api";
 import { useBoard } from "@/lib/hooks";
@@ -68,6 +69,7 @@ export default function Home() {
           )}
         </div>
       </header>
+      <SetupCheck />
 
       {repo ? (
         <Board cards={cards} onOpen={setSelected} onError={setError} />

@@ -32,6 +32,21 @@ export interface GitHubStatus {
   canSignIn?: boolean;
 }
 
+export interface ToolCheck {
+  installed: boolean;
+  version: string | null;
+  loggedIn?: boolean | null;
+  authMethod?: string | null;
+  problem?: string;
+}
+
+export interface SystemCheck {
+  ok: boolean;
+  git: ToolCheck;
+  claude: ToolCheck;
+  codex: ToolCheck;
+}
+
 export type GitHubLogin =
   | { state: "idle" }
   | { state: "pending"; userCode: string; verificationUri: string; expiresAt: number }
@@ -114,6 +129,7 @@ export const api = {
   addGitHubRepo: (fullName: string) => post<Repo>("/repos", { github: fullName }),
   githubStatus: () => request<GitHubStatus>("/github/status"),
   githubRepos: () => request<GitHubRepo[]>("/github/repos"),
+  systemCheck: () => request<SystemCheck>("/system/check"),
   githubStartLogin: () => post<GitHubLogin>("/github/login"),
   githubLogin: () => request<GitHubLogin>("/github/login"),
   githubLogout: () => request<GitHubStatus>("/github/login", { method: "DELETE" }),

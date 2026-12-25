@@ -19,6 +19,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const args = process.argv.slice(2);
+
+// Answer Shipyard's first-run check like the real CLI does.
+if (args[0] === "--version") {
+  process.stdout.write("0.0.0 (fake agent)\n");
+  process.exit(0);
+}
+if (args[0] === "auth" && args[1] === "status") {
+  process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: "fake" }) + "\n");
+  process.exit(0);
+}
 const flag = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;

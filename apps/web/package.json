@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
+    "build:static": "SHIPYARD_STATIC=1 NEXT_PUBLIC_API_URL= next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit"
   },

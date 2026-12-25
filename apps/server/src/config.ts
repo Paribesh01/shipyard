@@ -8,6 +8,8 @@ export const config = {
   /** SHIPYARD_DB=embedded: run a Postgres of our own in `<dataDir>/pg` instead of DATABASE_URL. */
   embeddedDb: process.env.SHIPYARD_DB === "embedded",
   port: Number(process.env.PORT ?? 4100),
+  /** The board's static export (apps/web/out) to serve next to the API, as the desktop app does. */
+  webDir: process.env.SHIPYARD_WEB_DIR || undefined,
   /** Interface to listen on. The desktop app sets 127.0.0.1. */
   host: process.env.HOST || undefined,
   /** Run the card worker inside the API process (set to 0 to run `worker.ts` separately). */

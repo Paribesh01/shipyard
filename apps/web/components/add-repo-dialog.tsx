@@ -72,7 +72,7 @@ export function AddRepoDialog({
           <DialogDescription>Cards run in their own worktree of this repo.</DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue="github">
+        <Tabs defaultValue="github" className="min-w-0">
           <TabsList className="w-full">
             <TabsTrigger value="github">
               <GithubIcon /> GitHub
@@ -125,7 +125,7 @@ export function AddRepoDialog({
                   <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
                   <Input className="pl-8" placeholder="Search your repos" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
                 </div>
-                <div className="max-h-80 divide-y overflow-y-auto rounded-lg border">
+                <div className="max-h-80 min-w-0 divide-y overflow-x-hidden overflow-y-auto rounded-lg border">
                   {list === null ? (
                     <p className="p-3 text-sm text-muted-foreground">Loading repos…</p>
                   ) : shown.length === 0 ? (

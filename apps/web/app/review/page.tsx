@@ -2,8 +2,8 @@
 
 import { ArrowLeft, Check, ExternalLink, GitMerge, GitPullRequest, TriangleAlert, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Diff, Hunk, parseDiff, type FileData } from "react-diff-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,18 @@ import { api, type Card, type CardDiff } from "@/lib/api";
 import { useBoard } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 
+// /review?id=<card>: a query string rather than /review/<id>, so the board can be a static export
+// (the desktop app serves it from the API server).
 export default function ReviewPage() {
-  const { id } = useParams<{ id: string }>();
+  return (
+    <Suspense fallback={<Shell>{<p className="text-sm text-muted-foreground">Loading…</p>}</Shell>}>
+      <ReviewLoader />
+    </Suspense>
+  );
+}
+
+function ReviewLoader() {
+  const id = useSearchParams().get("id") ?? "";
   const [initial, setInitial] = useState<Card | null>(null);
   const [diff, setDiff] = useState<CardDiff | null>(null);
   const [github, setGithub] = useState<string | null | undefined>(undefined);

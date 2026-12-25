@@ -1,0 +1,21 @@
+{
+  "name": "@shipyard/desktop",
+  "productName": "Shipyard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "electron .",
+    "dev": "pnpm --filter @shipyard/core --filter @shipyard/server build && pnpm --filter @shipyard/web build:static && tsc -p tsconfig.json && electron ."
+  },
+  "dependencies": {
+    "@shipyard/core": "workspace:*",
+    "@shipyard/server": "workspace:*"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

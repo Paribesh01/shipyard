@@ -103,7 +103,7 @@ function PanelBody({ card }: { card: Card }) {
 
         <div className="mt-3 flex flex-wrap gap-2">
           {card.status === "needs_review" && (
-            <Button size="sm" nativeButton={false} render={<Link href={`/review/${card.id}`} />}>
+            <Button size="sm" nativeButton={false} render={<Link href={`/review?id=${card.id}`} />}>
               Review diff
             </Button>
           )}

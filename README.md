@@ -10,6 +10,27 @@ as a diff you approve or send back.
 
 <!-- docs/demo.gif: 30 seconds of dragging cards to Queued, the live log, and an approve. -->
 
+## Desktop app
+
+Shipyard also runs as a desktop app (Electron). It has its own built-in database, so there is
+nothing to set up. You need Claude Code installed and logged in, and git.
+
+```bash
+pnpm install
+pnpm dev:desktop
+```
+
+This builds everything and opens the app. In the app:
+- **The board is served from the app's own local server**, on a random port that only this
+  computer can reach.
+- **Data lives in the app-data folder:** `~/Library/Application Support/Shipyard` on macOS. That
+  holds the database in `pg/`, GitHub clones in `repos/`, and logs in `logs/`.
+- **Sign in with GitHub** stores its token encrypted with the OS keychain.
+- **Closing the window keeps agents working** (on macOS). Quitting stops them, and their cards
+  resume on the next launch.
+- **Your shell's PATH is loaded**, so `claude`, `gh` and Homebrew tools are found even when the app
+  is opened from the Dock.
+
 ## Quick start
 
 ```bash

@@ -1,3 +1,9 @@
 packages:
   - apps/*
   - packages/*
+
+onlyBuiltDependencies:
+  - electron
+ignoredBuiltDependencies:
+  # Its install script only restores symlinks, which the server also does at start.
+  - "@embedded-postgres/darwin-arm64"

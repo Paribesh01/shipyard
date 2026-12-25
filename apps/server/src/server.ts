@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import express from "express";
 import { createDb, runMigrations } from "@shipyard/core";
 import { AppModule } from "./app.module.js";
 import { config } from "./config.js";
@@ -24,6 +25,8 @@ export async function startServer(log: (m: string) => void = console.log): Promi
 
     const app = await NestFactory.create(AppModule, { logger: ["log", "warn", "error"] });
     app.enableCors({ origin: config.corsOrigin.split(",") });
+    // The desktop app serves the board's static export from here, on the same origin as the API.
+    if (config.webDir) app.use(express.static(config.webDir, { extensions: ["html"], index: "index.html" }));
     await (config.host ? app.listen(config.port, config.host) : app.listen(config.port));
     const url = `http://localhost:${config.port}`;
     log(`shipyard api on ${url}`);

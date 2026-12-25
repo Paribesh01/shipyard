@@ -12,7 +12,8 @@
     "db:migrate": "pnpm --filter @shipyard/core migrate",
     "dev:server": "pnpm --filter @shipyard/server dev",
     "dev:local": "SHIPYARD_DB=embedded pnpm --filter @shipyard/server dev",
-    "dev:web": "pnpm --filter @shipyard/web dev"
+    "dev:web": "pnpm --filter @shipyard/web dev",
+    "dev:desktop": "pnpm --filter @shipyard/desktop dev"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

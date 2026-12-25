@@ -9,7 +9,7 @@ export const config = {
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
   /** Point agents at another binary, e.g. the fake agent for demos without tokens. */
   bins: {
-    claude_code: process.env.SHIPYARD_CLAUDE_BIN,
-    codex: process.env.SHIPYARD_CODEX_BIN,
+    claude_code: process.env.SHIPYARD_CLAUDE_BIN || undefined,
+    codex: process.env.SHIPYARD_CODEX_BIN || undefined,
   },
 };

@@ -1,3 +1,9 @@
+# docker compose up --build  →  board on http://localhost:3000, API on http://localhost:4100
+#
+# Demo mode (default): fake agents and a demo repo, no tokens needed.
+# Real agents on your repos:
+#   SHIPYARD_DEMO=0 SHIPYARD_REPOS=$HOME/code ANTHROPIC_API_KEY=sk-... docker compose up --build
+# SHIPYARD_REPOS is mounted at the same absolute path, so add repos in the UI by their host path.
 services:
   postgres:
     image: postgres:16
@@ -7,5 +13,43 @@ services:
       POSTGRES_DB: shipyard
     ports: ["5433:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shipyard -d shipyard"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  server:
+    build: { context: ., target: server, args: { INSTALL_CODEX: "${INSTALL_CODEX:-0}" } }
+    init: true # reaps agent processes and forwards signals
+    depends_on:
+      postgres: { condition: service_healthy }
+    user: "${SHIPYARD_UID:-0}:${SHIPYARD_GID:-0}"
+    environment:
+      DATABASE_URL: postgresql://shipyard:shipyard@postgres:5432/shipyard
+      PORT: "4100"
+      CORS_ORIGIN: http://localhost:3000
+      MAX_CONCURRENT_AGENTS: "${MAX_CONCURRENT_AGENTS:-3}"
+      SHIPYARD_LEASE_MS: "${SHIPYARD_LEASE_MS:-15000}"
+      SHIPYARD_DEMO: "${SHIPYARD_DEMO:-1}"
+      SHIPYARD_DEMO_REPO: /repos/shipyard-demo
+      SHIPYARD_CLAUDE_BIN: "${SHIPYARD_CLAUDE_BIN:-}"
+      SHIPYARD_CODEX_BIN: "${SHIPYARD_CODEX_BIN:-}"
+      SHIPYARD_CLAUDE_PERMISSION_MODE: "${SHIPYARD_CLAUDE_PERMISSION_MODE:-}"
+      SHIPYARD_PRICES: "${SHIPYARD_PRICES:-}"
+      SHIPYARD_CODEX_PRICE: "${SHIPYARD_CODEX_PRICE:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      CLAUDE_CODE_OAUTH_TOKEN: "${CLAUDE_CODE_OAUTH_TOKEN:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+    volumes:
+      - ./.shipyard-demo:/repos
+      - "${SHIPYARD_REPOS:-./.shipyard-demo}:${SHIPYARD_REPOS:-/mnt/no-host-repos}"
+    ports: ["4100:4100"]
+
+  web:
+    build: { context: ., target: web, args: { NEXT_PUBLIC_API_URL: http://localhost:4100 } }
+    depends_on: [server]
+    ports: ["3000:3000"]
+
 volumes:
   pgdata:

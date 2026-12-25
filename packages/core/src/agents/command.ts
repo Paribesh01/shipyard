@@ -33,11 +33,11 @@ export function buildAgentCommand(agent: AgentKind, opts: AgentCommandOptions): 
       "stream-json",
       "--verbose",
       "--permission-mode",
-      opts.claudePermissionMode ?? process.env.SHIPYARD_CLAUDE_PERMISSION_MODE ?? "acceptEdits",
+      opts.claudePermissionMode || process.env.SHIPYARD_CLAUDE_PERMISSION_MODE || "acceptEdits",
     ];
     if (opts.sessionId) args.push("--resume", opts.sessionId);
     if (opts.maxBudgetUsd !== undefined) args.push("--max-budget-usd", opts.maxBudgetUsd.toFixed(2));
-    return { command: opts.bin ?? process.env.SHIPYARD_CLAUDE_BIN ?? "claude", args, parser: new ClaudeCodeParser() };
+    return { command: opts.bin || process.env.SHIPYARD_CLAUDE_BIN || "claude", args, parser: new ClaudeCodeParser() };
   }
 
   // Codex: `codex exec --json [resume <id>] <prompt>`, sandboxed to the worktree.
@@ -45,5 +45,5 @@ export function buildAgentCommand(agent: AgentKind, opts: AgentCommandOptions): 
   const args = ["exec", "--json", "--sandbox", "workspace-write"];
   if (opts.sessionId) args.push("resume", opts.sessionId);
   args.push(opts.prompt);
-  return { command: opts.bin ?? process.env.SHIPYARD_CODEX_BIN ?? "codex", args, parser: new CodexParser() };
+  return { command: opts.bin || process.env.SHIPYARD_CODEX_BIN || "codex", args, parser: new CodexParser() };
 }

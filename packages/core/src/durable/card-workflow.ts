@@ -245,7 +245,7 @@ async function runAgentStep(
   if (card.status !== "running") return { outcome: "skipped", status: card.status };
 
   // A worker that died mid-run may have left its agent alive (it runs in its own process group).
-  if (card.agentPid && (await killOrphan(card.agentPid))) {
+  if (card.agentPid && card.worktreePath && (await killOrphan(card.agentPid, card.worktreePath))) {
     await appendEvents(db, card.id, [{ kind: "status", payload: { state: "orphan_killed", pid: card.agentPid } }]);
   }
 

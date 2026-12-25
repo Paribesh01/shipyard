@@ -1,11 +1,13 @@
-import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ClaudeCodeParser } from "../src/agents/claude-code.js";
 import { buildAgentCommand } from "../src/agents/command.js";
-import { runAgent } from "../src/agents/runner.js";
+import { groupAlive, killOrphan, runAgent } from "../src/agents/runner.js";
 import { cards, repos } from "../src/db/schema.js";
 import { listEvents } from "../src/events/store.js";
 import { createWorktree } from "../src/git/worktrees.js";
@@ -115,5 +117,33 @@ describe("runAgent", () => {
     await expect(
       runAgent({ db: t.db, cardId: card.id, cwd: wt.path, command: "no-such-agent-bin", args: [], parser: new ClaudeCodeParser() }),
     ).rejects.toThrow(/could not start no-such-agent-bin/);
+  });
+});
+
+describe("killOrphan", () => {
+  const sleeper = (cwd: string) => {
+    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { cwd, detached: true, stdio: "ignore" });
+    child.unref();
+    return child.pid!;
+  };
+
+  it("kills an orphan that still runs in the card's worktree", async () => {
+    const pid = sleeper(repo.path);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await killOrphan(pid, repo.path)).toBe(true);
+    expect(groupAlive(pid)).toBe(false);
+  });
+
+  it("leaves a process alone when its pid now belongs to something else", async () => {
+    const other = mkdtempSync(path.join(tmpdir(), "not-a-worktree-"));
+    const pid = sleeper(other);
+    await new Promise((r) => setTimeout(r, 200));
+    try {
+      expect(await killOrphan(pid, repo.path)).toBe(false);
+      expect(groupAlive(pid)).toBe(true);
+    } finally {
+      process.kill(-pid, "SIGKILL");
+      rmSync(other, { recursive: true, force: true });
+    }
   });
 });

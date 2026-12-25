@@ -104,7 +104,7 @@ async function ignoreWorktreeDir(repoPath: string): Promise<void> {
   await appendFile(exclude, `${current && !current.endsWith("\n") ? "\n" : ""}${line}\n`);
 }
 
-function samePath(a: string, b: string): boolean {
+export function samePath(a: string, b: string): boolean {
   // macOS: /tmp is /private/tmp, and git reports the resolved path.
   const norm = (p: string) => path.resolve(p).replace(/^\/private\//, "/");
   return norm(a) === norm(b);

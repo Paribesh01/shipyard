@@ -1,9 +1,11 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { readlink } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { cards } from "../db/schema.js";
 import { appendEvents } from "../events/store.js";
+import { samePath } from "../git/worktrees.js";
 import { CostMeter } from "./pricing.js";
 import type { AgentEvent, ParsedLine, StreamParser } from "./types.js";
 import { plainLog } from "./types.js";
@@ -230,10 +232,31 @@ export function groupAlive(pid: number): boolean {
  * Kill what is left of an agent from a crashed worker (its process group outlived the parent),
  * so two agents never edit the same worktree. SIGKILL, then wait for the group to be gone.
  */
-export async function killOrphan(pid: number, waitMs = 5000): Promise<boolean> {
+/**
+ * Kill the process group an earlier worker left behind. Pids are reused, so the group is only
+ * killed if its leader still runs in `cwd` (the card's worktree); if that cannot be checked, it is
+ * left alone.
+ */
+export async function killOrphan(pid: number, cwd: string, waitMs = 5000): Promise<boolean> {
   if (!groupAlive(pid)) return false;
+  const actual = await processCwd(pid);
+  if (!actual || !samePath(actual, cwd)) return false;
   killGroup(pid, "SIGKILL");
   const until = Date.now() + waitMs;
   while (groupAlive(pid) && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
   return true;
+}
+
+/** Working directory of a process: /proc on Linux, lsof elsewhere. Null when unknown. */
+export async function processCwd(pid: number): Promise<string | null> {
+  try {
+    return await readlink(`/proc/${pid}/cwd`);
+  } catch {}
+  return new Promise((resolve) => {
+    execFile("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { timeout: 5000 }, (err, out) => {
+      if (err) return resolve(null);
+      const line = out.split("\n").find((l) => l.startsWith("n"));
+      resolve(line ? line.slice(1) : null);
+    });
+  });
 }

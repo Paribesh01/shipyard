@@ -20,6 +20,7 @@
     "migrate": "tsx src/db/migrate-cli.ts"
   },
   "dependencies": {
+    "@paribeshn/agentos-worker": "0.3.0",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"
   },

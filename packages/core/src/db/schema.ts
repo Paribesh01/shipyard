@@ -63,6 +63,14 @@ export const cards = pgTable(
     /** Links the card to its durable AgentOS run. */
     runId: text("run_id"),
     failureReason: text("failure_reason"),
+    /** The agent's final message from its last run. */
+    summary: text("summary"),
+    /** Set when an approve could not rebase cleanly: the files in conflict. */
+    conflictFiles: jsonb("conflict_files").$type<string[]>(),
+    /** Run attempts: bumped each time the card is (re)queued into a new durable run. */
+    attempt: integer("attempt").notNull().default(0),
+    /** Process group of the running agent, so a new worker can kill an orphan after a crash. */
+    agentPid: integer("agent_pid"),
     /** Last allocated card_events.seq; bumped atomically when events are appended. */
     eventSeq: integer("event_seq").notNull().default(0),
     startedAt: timestamp("started_at", { withTimezone: true }),

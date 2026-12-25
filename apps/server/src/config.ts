@@ -1,6 +1,10 @@
 export const config = {
   databaseUrl: process.env.DATABASE_URL ?? "postgresql://shipyard:shipyard@localhost:5433/shipyard",
+  /** SHIPYARD_DB=embedded: run a Postgres of our own in `<dataDir>/pg` instead of DATABASE_URL. */
+  embeddedDb: process.env.SHIPYARD_DB === "embedded",
   port: Number(process.env.PORT ?? 4100),
+  /** Interface to listen on. The desktop app sets 127.0.0.1. */
+  host: process.env.HOST || undefined,
   /** Run the card worker inside the API process (set to 0 to run `worker.ts` separately). */
   embedWorker: process.env.SHIPYARD_EMBED_WORKER !== "0",
   maxConcurrentAgents: Number(process.env.MAX_CONCURRENT_AGENTS ?? 3),

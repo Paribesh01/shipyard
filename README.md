@@ -183,14 +183,20 @@ It passes 10 out of 10 rounds.
 
 ## Local development
 
-Requirements: Node 20+, pnpm 10, Postgres 16, and `claude` and/or `codex` on PATH.
+Requirements: Node 20+, pnpm 10, and `claude` and/or `codex` on PATH. No Postgres needed:
 
 ```bash
 pnpm install
+pnpm dev:local                # API on :4100 with a built-in Postgres in ~/.shipyard/pg
+pnpm dev:web                  # board on :3000
+```
+
+To use your own Postgres (16+) instead:
+
+```bash
 cp .env.example .env          # set DATABASE_URL
 pnpm db:up                    # Postgres in Docker on :5433 (or point DATABASE_URL at your own)
 pnpm dev:server               # API on :4100, applies migrations on start
-pnpm dev:web                  # board on :3000
 ```
 
 To skip spending tokens, point Claude Code at the fake agent:
@@ -214,6 +220,7 @@ Prompts can steer the fake agent:
 | Variable | Default | |
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql://shipyard:shipyard@localhost:5433/shipyard` | |
+| `SHIPYARD_DB` | none | `embedded`: run a built-in Postgres in `SHIPYARD_DATA_DIR/pg` instead of `DATABASE_URL` |
 | `PORT` | `4100` | API port |
 | `CORS_ORIGIN` | `http://localhost:3000` | Comma-separated origins allowed to call the API |
 | `MAX_CONCURRENT_AGENTS` | `3` | Agents running at once, across all repos |

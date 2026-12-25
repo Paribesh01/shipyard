@@ -75,7 +75,12 @@ export async function sendBackCard(db: Db, id: string, comment: string): Promise
   if (!card || card.status !== "needs_review") throw new CardStateError("card is not waiting for review");
   if (card.runId) await decideWhenReady(db, card.runId, "reject", comment);
   await db.insert(reviews).values({ cardId: id, decision: "send_back", comment });
-  const queued = await transition(db, id, ["needs_review"], "queued", { feedback: comment, conflictFiles: null }, {
+  // After a failed merge the agent also needs to know the branch no longer rebases cleanly.
+  const feedback = card.conflictFiles?.length
+    ? `${comment}\n\nAlso: rebasing this branch onto ${card.baseBranch} conflicts in ${card.conflictFiles.join(", ")}. ` +
+      `Run \`git rebase ${card.baseBranch}\`, resolve the conflicts, and finish the rebase.`
+    : comment;
+  const queued = await transition(db, id, ["needs_review"], "queued", { feedback, conflictFiles: null }, {
     sentBack: true,
     comment,
   });

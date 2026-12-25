@@ -156,6 +156,13 @@ describe("durable card runs", () => {
     const readme = await git(repo.path, ["show", "main:README.md"]);
     expect(readme).toContain("first readme edit");
     expect(readme).not.toContain("second readme edit");
+
+    // Sending it back tells the agent about the conflict and clears the badge.
+    await sendBackCard(t.db, b.id, "please rebase");
+    const sent = await card(t.db, b.id);
+    expect(sent.conflictFiles).toBeNull();
+    expect(sent.feedback).toContain("please rebase");
+    expect(sent.feedback).toContain("conflicts in README.md");
   });
 });
 

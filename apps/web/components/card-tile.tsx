@@ -1,11 +1,12 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import { Bot, GitMerge, Link2, SquareTerminal } from "lucide-react";
+import { GitMerge, Link2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { Card } from "@/lib/api";
 import { useNow } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
+import { AgentAvatar, CHARACTER, MOOD_LABEL, moodOf } from "./agent-avatar";
 
 export function CardTile({
   card,
@@ -22,7 +23,7 @@ export function CardTile({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.id, data: { status: card.status } });
   const running = card.status === "running";
   const now = useNow(running);
-  const AgentIcon = card.agent === "claude_code" ? Bot : SquareTerminal;
+  const mood = moodOf(card);
 
   return (
     <div
@@ -36,21 +37,20 @@ export function CardTile({
         dragging && "rotate-1 shadow-lg",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="line-clamp-2 text-sm font-medium leading-snug">{card.title}</span>
-        {running && (
-          <span className="relative mt-1.5 flex size-2 shrink-0">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-75" />
-            <span className="relative inline-flex size-2 rounded-full bg-amber-400" />
-          </span>
-        )}
+      <div className="flex items-start gap-2.5">
+        <AgentAvatar agent={card.agent} mood={mood} seed={card.id} size={38} className="-ml-0.5 text-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-sm font-medium leading-snug">{card.title}</span>
+          {running && (
+            <span className="mt-0.5 block truncate text-xs text-amber-300/90">
+              {CHARACTER[card.agent]} is {MOOD_LABEL[mood]}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <AgentIcon className="size-3.5" />
-          {card.agent === "claude_code" ? "Claude Code" : "Codex"}
-        </span>
+        <span>{card.agent === "claude_code" ? "Claude Code" : "Codex"}</span>
         <span className="tabular-nums">{elapsed(card, now)}</span>
         <span className="tabular-nums">${card.costUsd.toFixed(2)}</span>
         {card.attempt > 1 && <span>try {card.attempt}</span>}

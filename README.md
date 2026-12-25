@@ -46,6 +46,13 @@ so the worktrees and commits it writes in your repos are owned by you.
 | Done | Rebased onto the base branch and fast-forwarded. The worktree and branch are removed. |
 | Failed | Errors, budget stops and cancellations. Drag back to **Queued** to retry. |
 
+Each card has a little character that acts out what its agent is doing: **Pip** (Claude Code) and
+**Bolt** (Codex). They doze in the queue, sway while thinking, scan a page while reading, scribble
+while editing files, and jitter next to a terminal while running a command. They chatter while
+explaining, wave when a diff is ready for review, jump when it's merged, and sweat when something
+fails. The action comes live from the agent's event stream. With reduced motion turned on, they
+hold still.
+
 Drag a running or queued card onto Failed to cancel it. Click any card for its live log, the files
 it changed, and time and cost budget bars.
 

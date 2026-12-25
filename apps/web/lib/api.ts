@@ -2,6 +2,7 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100
 
 export type CardStatus = "backlog" | "queued" | "running" | "needs_review" | "done" | "failed" | "cancelled";
 export type AgentKind = "claude_code" | "codex";
+export type AgentActivity = "thinking" | "reading" | "writing" | "running" | "talking";
 
 export const COLUMNS: { status: CardStatus; label: string }[] = [
   { status: "backlog", label: "Backlog" },
@@ -41,6 +42,8 @@ export interface Card {
   finishedAt: string | null;
   createdAt: string;
   dependsOn: string[];
+  /** What a running agent is doing right now. */
+  activity?: AgentActivity | null;
 }
 
 export interface CardEvent {

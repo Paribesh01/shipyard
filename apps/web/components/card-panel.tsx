@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api, type Card } from "@/lib/api";
+import { api, type AgentActivity, type Card, type CardEvent } from "@/lib/api";
 import { useCardEvents, useNow } from "@/lib/hooks";
 import { CardLog } from "./card-log";
 import { elapsed } from "./card-tile";
+import { AgentAvatar, CHARACTER, MOOD_LABEL, moodOf } from "./agent-avatar";
 
 const STATUS_LABEL: Record<Card["status"], string> = {
   backlog: "Backlog",
@@ -35,6 +36,8 @@ export function CardPanel({ card, onClose }: { card: Card | null; onClose: () =>
 
 function PanelBody({ card }: { card: Card }) {
   const { events, connected } = useCardEvents(card.id);
+  // The panel has the full log, so it knows the activity even before the board stream does.
+  const mood = moodOf({ ...card, activity: card.status === "running" ? (latestActivity(events) ?? card.activity) : null });
   const running = card.status === "running";
   const now = useNow(running);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +71,13 @@ function PanelBody({ card }: { card: Card }) {
     <>
       <SheetHeader className="border-b p-4">
         <div className="flex items-center gap-2 pr-8">
-          <SheetTitle className="truncate">{card.title}</SheetTitle>
+          <AgentAvatar agent={card.agent} mood={mood} seed={card.id} size={52} className="mr-1 text-muted-foreground" />
+          <div className="min-w-0">
+            <SheetTitle className="truncate">{card.title}</SheetTitle>
+            <p className="text-xs text-muted-foreground">
+              {CHARACTER[card.agent]} is {MOOD_LABEL[mood]}
+            </p>
+          </div>
           <Badge variant="secondary">{STATUS_LABEL[card.status]}</Badge>
           {card.attempt > 1 && <Badge variant="outline">try {card.attempt}</Badge>}
           {card.conflictFiles?.length ? <Badge variant="destructive">conflict</Badge> : null}
@@ -148,6 +157,24 @@ function Budget({ label, value, max, format }: { label: string; value: number; m
       <Progress value={pct} />
     </div>
   );
+}
+
+const READ_TOOLS = new Set(["Read", "Grep", "Glob", "LS", "NotebookRead", "WebFetch", "WebSearch", "web_search", "TodoRead"]);
+const WRITE_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit", "apply_patch"]);
+
+/** Same rules as activityOf in @shipyard/core, applied to the events the panel already has. */
+function latestActivity(events: CardEvent[]): AgentActivity | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const { kind, payload: p } = events[i]!;
+    if (kind === "log" && p.role === "thinking") return "thinking";
+    if (kind === "log" && p.role === "assistant") return "talking";
+    if (kind === "file_change" && !p.summary) return "writing";
+    if (kind === "tool_call" && p.phase !== "result") {
+      const name = String(p.name ?? "");
+      return READ_TOOLS.has(name) ? "reading" : WRITE_TOOLS.has(name) ? "writing" : "running";
+    }
+  }
+  return null;
 }
 
 function relative(p: string, cardId: string): string {

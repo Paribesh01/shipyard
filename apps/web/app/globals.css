@@ -140,3 +140,92 @@
 .diff-code-delete, .diff-gutter-delete { background: color-mix(in oklch, oklch(0.65 0.2 25) 14%, transparent); }
 .diff-code-edit { background: color-mix(in oklch, oklch(0.8 0.15 90) 25%, transparent); }
 .diff-hunk-header { background: var(--muted); color: var(--muted-foreground); }
+
+/* ---- Agent avatars (components/agent-avatar.tsx) ---- */
+.agent-avatar * { transform-box: fill-box; transform-origin: center; }
+.agent-avatar .av-body { transform-origin: 50% 100%; animation: av-breathe 3.2s ease-in-out infinite; animation-delay: var(--av-delay); }
+.agent-avatar .av-arm { opacity: 0; transform-origin: 90% 90%; }
+.agent-avatar .av-eyes { animation: av-blink 4s infinite; animation-delay: var(--av-delay); }
+
+/* thinking: sway, look up, thought bubbles pop in turn */
+.agent-avatar[data-mood="thinking"] .av-body { animation: av-sway 2.4s ease-in-out infinite; }
+.agent-avatar[data-mood="thinking"] .av-pupils { transform: translate(1.5px, -1.5px); }
+.agent-avatar[data-mood="thinking"] .av-thought circle { animation: av-pop 1.8s ease-in-out infinite; }
+.agent-avatar[data-mood="thinking"] .av-thought circle:nth-child(2) { animation-delay: 0.3s; }
+.agent-avatar[data-mood="thinking"] .av-thought circle:nth-child(3) { animation-delay: 0.6s; }
+
+/* reading: eyes scan the page, page bobs */
+.agent-avatar[data-mood="reading"] .av-pupils { animation: av-scan 1.6s ease-in-out infinite; }
+.agent-avatar[data-mood="reading"] .av-page { animation: av-bob 1.6s ease-in-out infinite; }
+
+/* writing: quick bounce, scribbling pencil, sparkles */
+.agent-avatar[data-mood="writing"] .av-body { animation: av-bounce 0.55s ease-in-out infinite; }
+.agent-avatar[data-mood="writing"] .av-pencil { animation: av-scribble 0.35s ease-in-out infinite alternate; }
+.agent-avatar[data-mood="writing"] .av-spark { animation: av-twinkle 1.2s ease-in-out infinite; }
+.agent-avatar[data-mood="writing"] .av-spark-2 { animation-delay: 0.6s; }
+
+/* running a command: jitter, spinning antenna/sprout, blinking cursor */
+.agent-avatar[data-mood="running"] .av-body { animation: av-jitter 0.25s linear infinite; }
+.agent-avatar[data-mood="running"] .av-antenna { transform-origin: 50% 100%; animation: av-spin 0.9s linear infinite; }
+.agent-avatar[data-mood="running"] .av-bulb { animation: av-glow 0.6s ease-in-out infinite alternate; }
+.agent-avatar[data-mood="running"] .av-cursor { animation: av-cursor 0.8s steps(1) infinite; }
+
+/* talking: mouth moves, dots in the bubble */
+.agent-avatar[data-mood="talking"] .av-mouth-talk { animation: av-talk 0.32s ease-in-out infinite alternate; }
+.agent-avatar[data-mood="talking"] .av-dot { animation: av-pop 1.2s ease-in-out infinite; }
+.agent-avatar[data-mood="talking"] .av-dot-2 { animation-delay: 0.2s; }
+.agent-avatar[data-mood="talking"] .av-dot-3 { animation-delay: 0.4s; }
+
+/* waiting in the queue: slow, sleepy, floating z's */
+.agent-avatar[data-mood="waiting"] .av-body { animation: av-breathe 4.5s ease-in-out infinite; }
+.agent-avatar[data-mood="waiting"] .av-z { animation: av-float 2.6s ease-in infinite; opacity: 0; }
+.agent-avatar[data-mood="waiting"] .av-z-2 { animation-delay: 1.3s; }
+
+/* ready for review: waves, exclamation hops */
+.agent-avatar[data-mood="review"] .av-arm { opacity: 1; animation: av-wave 1s ease-in-out infinite; }
+.agent-avatar[data-mood="review"] .av-bang { animation: av-hop 1s ease-in-out infinite; }
+
+/* merged: happy jumps and confetti */
+.agent-avatar[data-mood="happy"] .av-body { animation: av-jump 1.4s cubic-bezier(.3,.7,.4,1) infinite; }
+.agent-avatar[data-mood="happy"] .av-shadow { animation: av-shadow 1.4s cubic-bezier(.3,.7,.4,1) infinite; }
+.agent-avatar[data-mood="happy"] .av-c { animation: av-confetti 1.4s ease-out infinite; }
+.agent-avatar[data-mood="happy"] .av-c-2 { animation-delay: 0.15s; }
+.agent-avatar[data-mood="happy"] .av-c-3 { animation-delay: 0.3s; }
+.agent-avatar[data-mood="happy"] .av-c-4 { animation-delay: 0.45s; }
+
+/* failed: shakes, droops, sweat drop slides */
+.agent-avatar[data-mood="sad"] .av-body { animation: av-droop 2.8s ease-in-out infinite; }
+.agent-avatar[data-mood="sad"] .av-sweat { animation: av-sweat 1.8s ease-in infinite; }
+
+/* cancelled: faded and asleep */
+.agent-avatar[data-mood="sleep"] { filter: grayscale(1); opacity: 0.55; }
+.agent-avatar[data-mood="sleep"] .av-body { animation: av-breathe 5s ease-in-out infinite; }
+.agent-avatar[data-mood="idle"] .av-body { animation-duration: 3.8s; }
+
+@keyframes av-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 0.96); } }
+@keyframes av-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes av-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes av-pop { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes av-scan { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2.5px); } }
+@keyframes av-bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-2px) rotate(-2deg); } }
+@keyframes av-bounce { 0%, 100% { transform: translateY(0) scale(1.02, 0.97); } 50% { transform: translateY(-3px) scale(0.98, 1.03); } }
+@keyframes av-scribble { from { transform: translate(-1.5px, 1px) rotate(-8deg); } to { transform: translate(1.5px, -1px) rotate(6deg); } }
+@keyframes av-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4) rotate(0); } 50% { opacity: 1; transform: scale(1.1) rotate(45deg); } }
+@keyframes av-jitter { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(0.6px, -0.4px); } 75% { transform: translate(-0.6px, 0.4px); } }
+@keyframes av-spin { from { transform: rotate(-25deg); } 50% { transform: rotate(25deg); } to { transform: rotate(-25deg); } }
+@keyframes av-glow { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes av-cursor { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes av-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1.15); } }
+@keyframes av-float { 0% { opacity: 0; transform: translate(0, 4px) scale(0.7); } 30% { opacity: 0.8; } 100% { opacity: 0; transform: translate(5px, -8px) scale(1.1); } }
+@keyframes av-wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-28deg); } }
+@keyframes av-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-4px); } }
+@keyframes av-jump { 0%, 60%, 100% { transform: translateY(0) scale(1, 1); } 10% { transform: translateY(0) scale(1.08, 0.9); } 30% { transform: translateY(-9px) scale(0.95, 1.06); } 50% { transform: translateY(0) scale(1.05, 0.94); } }
+@keyframes av-shadow { 0%, 60%, 100% { transform: scale(1); opacity: 0.18; } 30% { transform: scale(0.6); opacity: 0.08; } }
+@keyframes av-confetti { 0% { opacity: 0; transform: translateY(6px) rotate(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px) rotate(180deg); } }
+@keyframes av-droop { 0%, 8%, 16% { transform: translateX(0); } 4% { transform: translateX(-1.5px); } 12% { transform: translateX(1.5px); } 40%, 100% { transform: translateY(1.5px) scale(1.02, 0.96); } }
+@keyframes av-sweat { 0% { opacity: 0; transform: translateY(-2px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-avatar *, .agent-avatar { animation: none !important; }
+  .agent-avatar .av-z, .agent-avatar .av-c { opacity: 0.8 !important; }
+}

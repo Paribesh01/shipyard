@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_URL, type Card, type CardEvent } from "./api";
+import { API_URL, type AgentActivity, type Card, type CardEvent } from "./api";
 
 /**
  * A card's live log. EventSource reconnects on its own and sends Last-Event-ID,
@@ -44,9 +44,14 @@ export function useBoard(repoId: string | null, initial: Card[]): Card[] {
         const i = prev.findIndex((c) => c.id === card.id);
         if (i === -1) return [card, ...prev];
         const next = prev.slice();
-        next[i] = card;
+        // Rows carry no activity: keep the last one while the agent is still running.
+        next[i] = { ...card, activity: card.status === "running" ? prev[i]!.activity : null };
         return next;
       });
+    });
+    es.addEventListener("activity", (msg) => {
+      const { cardId, activity } = JSON.parse((msg as MessageEvent).data) as { cardId: string; activity: AgentActivity };
+      setCards((prev) => prev.map((c) => (c.id === cardId && c.activity !== activity ? { ...c, activity } : c)));
     });
     return () => es.close();
   }, [repoId]);

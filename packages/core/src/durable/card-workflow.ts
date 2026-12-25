@@ -10,7 +10,7 @@ import { changedFiles, commitAll } from "../git/diff.js";
 import { fastForward, NotFastForwardError, rebaseOnto } from "../git/merge.js";
 import { createWorktree, removeWorktree } from "../git/worktrees.js";
 import { GitHub } from "../github/client.js";
-import { fetchBranch } from "../github/clone.js";
+import { fetchBranch, pushBranch } from "../github/clone.js";
 import { CARD_WORKFLOW, type CardRunInput } from "./runs.js";
 
 /** Abort reason: the process is shutting down; the run resumes on the next start. */
@@ -68,6 +68,7 @@ type AgentOutcome =
 
 export type CardRunResult =
   | { outcome: "merged"; sha: string; alreadyMerged: boolean }
+  | { outcome: "pr_opened"; number: number; url: string }
   | { outcome: "sent_back" | "expired" | "cancelled" | "missing" }
   | { outcome: "failed"; reason: string }
   | { outcome: "skipped"; status: string };
@@ -141,12 +142,35 @@ export function cardWorkflow(deps: CardWorkflowDeps) {
           `merge:${round}`,
           async (client) => {
             await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`shipyard-merge:${repo.id}`]);
+            // A GitHub repo rebases onto GitHub's latest base; the merge itself happens in the PR.
+            if (repo.github) await fetchBranch(gh, repo.path, first.baseBranch);
             const rebase = await rebaseOnto(wt.path, first.baseBranch);
             if (!rebase.ok) {
               await recordCardEvent(client, cardId, `UPDATE cards SET conflict_files = $2::jsonb, updated_at = now() WHERE id = $1`, [
                 JSON.stringify(rebase.conflicts),
               ], { state: "needs_review", conflict: true, files: rebase.conflicts });
               return { merged: false as const, conflicts: rebase.conflicts };
+            }
+            if (repo.github) {
+              // Idempotent on replay: the push is forced and an open PR for the branch is reused.
+              await pushBranch(gh, wt.path, wt.branch);
+              const pr =
+                (await gh.findOpenPull(repo.github, wt.branch)) ??
+                (await gh.createPull(repo.github, {
+                  head: wt.branch,
+                  base: first.baseBranch,
+                  title: first.title,
+                  body: pullBody({ ...first, summary: agent.summary }, files),
+                }));
+              await recordCardEvent(
+                client,
+                cardId,
+                `UPDATE cards SET pr_number = $2, pr_url = $3, pr_state = 'open', conflict_files = NULL, updated_at = now()
+                  WHERE id = $1`,
+                [pr.number, pr.url],
+                { state: "needs_review", pr: pr.number, url: pr.url },
+              );
+              return { merged: false as const, pr: { number: pr.number, url: pr.url } };
             }
             let ff;
             try {
@@ -172,6 +196,8 @@ export function cardWorkflow(deps: CardWorkflowDeps) {
         if ((err as Error)?.name !== "StepFailedError") throw err;
         return failCard(ctx, deps, cardId, `merge failed: ${(err as Error).message}`.slice(0, 500), ["needs_review"]);
       }
+      // The PR is open: the run ends here and the PR watcher moves the card on when it merges.
+      if (!outcome.merged && "pr" in outcome) return { outcome: "pr_opened", ...outcome.pr };
       if (!outcome.merged) continue;
       const merged = { sha: outcome.sha, alreadyMerged: outcome.alreadyMerged };
 
@@ -188,7 +214,22 @@ export function cardWorkflow(deps: CardWorkflowDeps) {
 
 type MergeOutcome =
   | { merged: true; sha: string; alreadyMerged: boolean }
-  | { merged: false; conflicts: string[] };
+  | { merged: false; conflicts: string[] }
+  | { merged: false; pr: { number: number; url: string } };
+
+function pullBody(card: Card, files: { status: string; path: string }[]): string {
+  const summary = (card.summary ?? "").trim();
+  const list = files.slice(0, 50).map((f) => `- \`${f.status}\` ${f.path}`).join("\n");
+  return [
+    "### Task",
+    card.prompt.trim(),
+    summary && `### What the agent did\n${summary}`,
+    files.length > 0 && `### Files\n${list}${files.length > 50 ? `\n- …and ${files.length - 50} more` : ""}`,
+    `---\nOpened by Shipyard from card \`${card.id}\` (${card.agent === "codex" ? "Codex" : "Claude Code"}).`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 
 /**
  * Inside a transaction we already hold (ctx.once): update the card, append a status event with

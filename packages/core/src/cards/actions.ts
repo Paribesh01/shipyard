@@ -63,6 +63,7 @@ export async function retryCard(db: Db, id: string): Promise<Card> {
 export async function approveCard(db: Db, id: string): Promise<Card> {
   const card = await getCard(db, id);
   if (!card || card.status !== "needs_review" || !card.runId) throw new CardStateError("card is not waiting for review");
+  if (card.prState === "open") throw new CardStateError(`pull request #${card.prNumber} is open: merge it on GitHub`);
   const ok = await decideWhenReady(db, card.runId, "approve", null);
   if (!ok) throw new CardStateError("no review is pending for this card (already decided?)");
   await db.insert(reviews).values({ cardId: id, decision: "approve" });
@@ -80,7 +81,8 @@ export async function sendBackCard(db: Db, id: string, comment: string): Promise
     ? `${comment}\n\nAlso: rebasing this branch onto ${card.baseBranch} conflicts in ${card.conflictFiles.join(", ")}. ` +
       `Run \`git rebase ${card.baseBranch}\`, resolve the conflicts, and finish the rebase.`
     : comment;
-  const queued = await transition(db, id, ["needs_review"], "queued", { feedback, conflictFiles: null }, {
+  // An open PR stays open; the next approve pushes the new work to it.
+  const queued = await transition(db, id, ["needs_review"], "queued", { feedback, conflictFiles: null, prState: null }, {
     sentBack: true,
     comment,
   });

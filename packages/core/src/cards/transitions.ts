@@ -18,6 +18,7 @@ export type CardPatch = Partial<
     | "feedback"
     | "costUsd"
     | "agentPid"
+    | "prState"
   >
 > & {
   startedAt?: "now" | null;

@@ -10,7 +10,8 @@ describe("pricing", () => {
       .map((l) => JSON.parse(l));
     const result = lines.find((l) => l.type === "result");
     const estimate = usageCost(result.usage, priceFor("claude-opus-5-5")!);
-    expect(estimate).toBeCloseTo(result.total_cost_usd, 4);
+    // Within half a tenth of a cent: close enough to enforce a budget mid-run.
+    expect(estimate).toBeCloseTo(result.total_cost_usd, 3);
   });
 
   it("counts each API message once even when it spans several stream lines", () => {

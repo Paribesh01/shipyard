@@ -1,0 +1,7 @@
+node_modules
+dist
+.next
+.env
+.shipyard
+*.log
+.DS_Store

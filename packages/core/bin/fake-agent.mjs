@@ -14,7 +14,8 @@
 //   FAKE_AGENT_MODEL      model named in usage, default fake-agent (unpriced); or [model:claude-opus-5-5]
 //   FAKE_AGENT_OUTPUT_TOKENS  output tokens reported per message, default 100; or [tokens:1000]
 import { randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 const args = process.argv.slice(2);
@@ -22,9 +23,17 @@ const flag = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const prompt = flag("-p") ?? flag("--print") ?? args.at(-1) ?? "";
 const resumeId = flag("--resume") ?? flag("-r");
 const sessionId = resumeId ?? randomUUID();
+// Like a real session, a resumed one remembers its task: the first prompt (and its directives)
+// is kept under the session id, and later prompts are added to it.
+const sessionDir = process.env.FAKE_AGENT_SESSIONS ?? path.join(tmpdir(), "shipyard-fake-agent-sessions");
+const sessionFile = path.join(sessionDir, `${sessionId}.txt`);
+const newPrompt = flag("-p") ?? flag("--print") ?? args.at(-1) ?? "";
+const earlier = resumeId && existsSync(sessionFile) ? readFileSync(sessionFile, "utf8") : "";
+const prompt = earlier ? `${earlier}\n${newPrompt}` : newPrompt;
+mkdirSync(sessionDir, { recursive: true });
+writeFileSync(sessionFile, prompt);
 const mode = prompt.match(/\[fake:(\w+)\]/)?.[1] ?? process.env.FAKE_AGENT_MODE ?? "ok";
 const file = process.env.FAKE_AGENT_FILE ?? prompt.match(/\[file:([^\]]+)\]/)?.[1] ?? "agent-output.txt";
 const delay = Number(process.env.FAKE_AGENT_DELAY_MS ?? 50);
@@ -84,7 +93,7 @@ if (mode === "crash") {
 }
 
 turns++;
-const line = `edited by fake agent for: ${prompt.replace(/\[[^\]]*\]/g, "").trim().slice(0, 80)}\n`;
+const line = `edited by fake agent for: ${newPrompt.replace(/\[[^\]]*\]/g, "").trim().slice(0, 80)}\n`;
 const editId = tool("Edit", { file_path: target, old_string: "", new_string: line });
 appendFileSync(target, line);
 await sleep(delay);

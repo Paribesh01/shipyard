@@ -11,6 +11,7 @@ export * from "./agents/codex.js";
 export * from "./agents/command.js";
 export * from "./agents/runner.js";
 export * from "./events/store.js";
+export * from "./events/activity.js";
 export * from "./cards/transitions.js";
 export * from "./cards/scheduler.js";
 export * from "./durable/runs.js";

@@ -2,6 +2,7 @@ import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { AgentEvent } from "../agents/types.js";
 import type { Db } from "../db/client.js";
 import { cardEvents, cards, type CardEvent } from "../db/schema.js";
+import { latestActivity } from "./activity.js";
 
 export const CARD_EVENTS_CHANNEL = "card_events";
 
@@ -24,7 +25,7 @@ export async function appendEvents(db: Db, cardId: string, events: AgentEvent[])
       events.map((e, i) => ({ cardId, seq: first + i, kind: e.kind, payload: e.payload })),
     );
     await tx.execute(
-      sql`select pg_notify(${CARD_EVENTS_CHANNEL}, ${JSON.stringify({ cardId, seq: row.last })})`,
+      sql`select pg_notify(${CARD_EVENTS_CHANNEL}, ${JSON.stringify({ cardId, seq: row.last, activity: latestActivity(events) })})`,
     );
     return row.last;
   });

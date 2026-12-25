@@ -22,6 +22,7 @@ import {
   cards,
   CardStateError,
   changedFiles,
+  latestActivity,
   listEvents,
   notifyCardChanged,
   queueCard,
@@ -29,6 +30,7 @@ import {
   retryCard,
   sendBackCard,
   unqueueCard,
+  type AgentActivity,
   type Card,
   type Db,
   desc,
@@ -73,7 +75,15 @@ export class CardsController {
   async list(@Query("repoId") repoId?: string): Promise<CardWithDeps[]> {
     const q = this.db.select().from(cards).orderBy(desc(cards.createdAt));
     const rows = repoId ? await q.where(eq(cards.repoId, repoId)) : await q;
-    return this.withDeps(rows);
+    const withDeps = await this.withDeps(rows);
+    // What each running agent is doing right now, so avatars are right on first load.
+    return Promise.all(
+      withDeps.map(async (c) => (c.status === "running" ? { ...c, activity: await this.activity(c) } : c)),
+    );
+  }
+
+  private async activity(card: Card): Promise<AgentActivity | null> {
+    return latestActivity(await listEvents(this.db, card.id, Math.max(0, card.eventSeq - 30), 30));
   }
 
   @Post("cards")
@@ -248,7 +258,11 @@ export class CardsController {
       const [card] = await this.db.select().from(cards).where(eq(cards.id, cardId));
       if (card) sse.send("card", (await this.withDeps([card]))[0]);
     });
-    sse.onClose(unsubscribe);
+    const unsubscribeActivity = this.hub.onActivity((cardId, activity) => sse.send("activity", { cardId, activity }));
+    sse.onClose(() => {
+      unsubscribe();
+      unsubscribeActivity();
+    });
   }
 
   private async withDeps(rows: Card[]): Promise<CardWithDeps[]> {

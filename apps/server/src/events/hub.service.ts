@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
-import { CARD_EVENTS_CHANNEL, CARDS_CHANNEL } from "@shipyard/core";
+import { CARD_EVENTS_CHANNEL, CARDS_CHANNEL, type AgentActivity } from "@shipyard/core";
 import pg from "pg";
 import { config } from "../config.js";
 
@@ -17,6 +17,7 @@ export class EventsHub implements OnModuleInit, OnModuleDestroy {
   private closing = false;
   private cardEvents = new Map<string, Set<Listener>>();
   private boardListeners = new Set<(cardId: string) => void>();
+  private activityListeners = new Set<(cardId: string, activity: AgentActivity) => void>();
 
   async onModuleInit() {
     await this.connect();
@@ -42,6 +43,12 @@ export class EventsHub implements OnModuleInit, OnModuleDestroy {
   onCardChanged(fn: (cardId: string) => void): () => void {
     this.boardListeners.add(fn);
     return () => this.boardListeners.delete(fn);
+  }
+
+  /** Called when a running agent starts doing something else (reading, writing, …). */
+  onActivity(fn: (cardId: string, activity: AgentActivity) => void): () => void {
+    this.activityListeners.add(fn);
+    return () => this.activityListeners.delete(fn);
   }
 
   private async connect() {
@@ -74,12 +81,14 @@ export class EventsHub implements OnModuleInit, OnModuleDestroy {
   private dispatch(channel: string, payload: string) {
     if (channel === CARD_EVENTS_CHANNEL) {
       let cardId: string | undefined;
+      let activity: AgentActivity | null = null;
       try {
-        cardId = JSON.parse(payload).cardId;
+        ({ cardId, activity = null } = JSON.parse(payload));
       } catch {
         return;
       }
       for (const fn of this.cardEvents.get(cardId ?? "") ?? []) fn();
+      if (cardId && activity) for (const fn of this.activityListeners) fn(cardId, activity);
     } else if (channel === CARDS_CHANNEL) {
       for (const fn of this.boardListeners) fn(payload);
     }

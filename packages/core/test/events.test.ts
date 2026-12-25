@@ -31,13 +31,20 @@ describe("event store", () => {
     expect(after.map((e) => e.seq)).toEqual([13, 14, 15]);
   });
 
-  it("notifies listeners with the card id and the last seq", async () => {
+  it("notifies listeners with the card id, the last seq and the activity", async () => {
     const listener = new pg.Client({ connectionString: t.url });
     await listener.connect();
     await listener.query(`LISTEN ${CARD_EVENTS_CHANNEL}`);
     const got = new Promise<string>((resolve) => listener.on("notification", (n) => resolve(n.payload ?? "")));
-    await appendEvents(t.db, cardId, [{ kind: "status", payload: { state: "x" } }]);
-    expect(JSON.parse(await got)).toEqual({ cardId, seq: 16 });
-    await listener.end();
+    await appendEvents(t.db, cardId, [
+      { kind: "tool_call", payload: { phase: "call", name: "Edit" } },
+      { kind: "status", payload: { state: "x" } },
+    ]);
+    try {
+      // The newest event that shows an activity rides along, for the avatars on the board.
+      expect(JSON.parse(await got)).toEqual({ cardId, seq: 17, activity: "writing" });
+    } finally {
+      await listener.end();
+    }
   });
 });

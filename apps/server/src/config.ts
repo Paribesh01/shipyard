@@ -1,0 +1,13 @@
+export const config = {
+  databaseUrl: process.env.DATABASE_URL ?? "postgresql://shipyard:shipyard@localhost:5433/shipyard",
+  port: Number(process.env.PORT ?? 4100),
+  /** Run the card worker inside the API process (set to 0 to run `worker.ts` separately). */
+  embedWorker: process.env.SHIPYARD_EMBED_WORKER !== "0",
+  maxConcurrentAgents: Number(process.env.MAX_CONCURRENT_AGENTS ?? 3),
+  corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
+  /** Point agents at another binary, e.g. the fake agent for demos without tokens. */
+  bins: {
+    claude_code: process.env.SHIPYARD_CLAUDE_BIN,
+    codex: process.env.SHIPYARD_CODEX_BIN,
+  },
+};

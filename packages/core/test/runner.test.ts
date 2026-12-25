@@ -71,8 +71,11 @@ describe("runAgent", () => {
     const { card, wt } = await newCard("forever [fake:loop]");
     const cmd = buildAgentCommand("claude_code", { prompt: card.prompt, bin: FAKE_AGENT });
     const ac = new AbortController();
-    setTimeout(() => ac.abort(), 300);
-    const res = await runAgent({ db: t.db, cardId: card.id, cwd: wt.path, ...cmd, env, signal: ac.signal });
+    // Abort once the agent is up, so its SIGINT handler is in place.
+    const res = await runAgent({
+      db: t.db, cardId: card.id, cwd: wt.path, ...cmd, env, signal: ac.signal,
+      onLine: (l) => l.events.some((e) => e.kind === "log") && ac.abort(),
+    });
     expect(res.aborted).toBe(true);
     expect(res.exitCode).toBe(130);
     expect(res.final).toBeNull();
@@ -81,16 +84,16 @@ describe("runAgent", () => {
   it("SIGKILLs the process group when the agent ignores SIGINT", async () => {
     const { card, wt } = await newCard("stubborn");
     const ac = new AbortController();
-    setTimeout(() => ac.abort(), 200);
     const started = Date.now();
     const res = await runAgent({
       db: t.db,
       cardId: card.id,
       cwd: wt.path,
       command: process.execPath,
-      args: ["-e", "process.on('SIGINT', () => {}); setInterval(() => {}, 1000)"],
+      args: ["-e", "process.on('SIGINT', () => {}); console.log('ready'); setInterval(() => {}, 1000)"],
       parser: new ClaudeCodeParser(),
       signal: ac.signal,
+      onLine: () => ac.abort(),
       graceMs: 300,
     });
     expect(res.signal).toBe("SIGKILL");

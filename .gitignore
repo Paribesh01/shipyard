@@ -9,3 +9,5 @@ dist
 .shipyard-demo
 .shipyard-data
 apps/web/out
+apps/desktop/build
+apps/desktop/release

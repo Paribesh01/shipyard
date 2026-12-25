@@ -9,6 +9,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "electron .",
+    "package": "node scripts/package.mjs",
+    "package:dir": "node scripts/package.mjs --dir",
     "dev": "pnpm --filter @shipyard/core --filter @shipyard/server build && pnpm --filter @shipyard/web build:static && tsc -p tsconfig.json && electron ."
   },
   "dependencies": {
@@ -16,6 +18,8 @@
     "@shipyard/server": "workspace:*"
   },
   "devDependencies": {
-    "electron": "45.8.2"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.28.2"
   }
 }

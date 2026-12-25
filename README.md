@@ -30,6 +30,24 @@ This builds everything and opens the app. In the app:
   resume on the next launch.
 - **Your shell's PATH is loaded**, so `claude`, `gh` and Homebrew tools are found even when the app
   is opened from the Dock.
+- **A banner on the board** says what's missing (git, Claude Code, or a Claude login) and how to
+  fix it.
+
+To build an installer:
+
+```bash
+pnpm --filter @shipyard/desktop package       # release/Shipyard-<version>-arm64.dmg and .zip
+pnpm --filter @shipyard/desktop package:dir   # just Shipyard.app, quicker
+```
+
+Packaging works like this:
+- **One bundle:** the main process, server and core are bundled into one file.
+- **Postgres stays separate.** Its native binaries are the only packages left unbundled, and
+  duplicate library copies are replaced with symlinks (a ~400 MB app, about half of it Electron).
+- **The build is for the machine you build on** (Apple Silicon here).
+- **It's unsigned unless a Developer ID certificate is available** (`CSC_LINK` / `CSC_NAME`).
+  Without one, people open it the first time with right-click → Open. Notarization isn't set up
+  yet.
 
 ## Quick start
 

@@ -11,8 +11,9 @@ export function createDb(databaseUrl: string, max = 10): Db {
   return drizzle(pool, { schema }) as Db;
 }
 
-const migrationsFolder = fileURLToPath(new URL("../../drizzle", import.meta.url));
+const defaultMigrations = fileURLToPath(new URL("../../drizzle", import.meta.url));
 
-export async function runMigrations(db: Db): Promise<void> {
+/** Apply the SQL migrations. SHIPYARD_MIGRATIONS_DIR points elsewhere (the packaged desktop app). */
+export async function runMigrations(db: Db, migrationsFolder = process.env.SHIPYARD_MIGRATIONS_DIR || defaultMigrations): Promise<void> {
   await migrate(db, { migrationsFolder });
 }

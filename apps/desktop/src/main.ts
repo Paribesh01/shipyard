@@ -62,6 +62,8 @@ void main();
 
 async function main() {
   await app.whenReady();
+  // Packaged apps get their icon from the bundle; in development, show Pip in the Dock too.
+  if (!app.isPackaged) app.dock?.setIcon(path.resolve(app.getAppPath(), "assets/icon.png"));
   openWindow(null);
   try {
     await loadShellPath();
@@ -76,6 +78,7 @@ async function main() {
       PORT: String(port),
       CORS_ORIGIN: boardUrl,
       SHIPYARD_WEB_DIR: webDir(),
+      ...(app.isPackaged ? { SHIPYARD_MIGRATIONS_DIR: path.join(process.resourcesPath, "drizzle") } : {}),
     });
     const { hooks } = await import("@shipyard/server/config");
     hooks.tokenStore = keychainTokenStore(dataDir);

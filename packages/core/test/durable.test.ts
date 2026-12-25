@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { approveCard, cancelCard, retryCard, sendBackCard, addDependency, CardStateError } from "../src/cards/actions.js";
+import { approveCard, cancelCard, retryCard, sendBackCard, addDependency, queueCard, CardStateError } from "../src/cards/actions.js";
 import { cards, repos } from "../src/db/schema.js";
 import { startRuntime, type ShipyardRuntime } from "../src/durable/service.js";
 import { listEvents } from "../src/events/store.js";
@@ -27,7 +27,8 @@ beforeAll(async () => {
     db: t.db,
     databaseUrl: t.url,
     maxConcurrent: 3,
-    bins: fakeBins,
+    // codex points at a binary that does not exist, to test a card whose agent cannot start.
+    bins: { ...fakeBins, codex: "/nonexistent/codex" },
     env,
     pollMs: 50,
     leaseMs: 5000,
@@ -163,6 +164,20 @@ describe("durable card runs", () => {
     expect(sent.conflictFiles).toBeNull();
     expect(sent.feedback).toContain("please rebase");
     expect(sent.feedback).toContain("conflicts in README.md");
+  });
+});
+
+describe("agent that cannot start", () => {
+  it("fails the card with the reason, and the runtime keeps going", async () => {
+    const c = await newCard(t.db, repoId, "codex card", { status: "backlog" });
+    await t.db.update(cards).set({ agent: "codex" }).where(eq(cards.id, c.id));
+    await queueCard(t.db, c.id);
+    rt.poke();
+    const failed = await waitForStatus(t.db, c.id, "failed");
+    expect(failed.failureReason).toContain("could not start /nonexistent/codex");
+    // Still alive: the next card runs.
+    const ok = await newCard(t.db, repoId, "after the bad one");
+    await waitForStatus(t.db, ok.id, "needs_review");
   });
 });
 

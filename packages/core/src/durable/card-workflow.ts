@@ -37,9 +37,11 @@ export class AgentRegistry {
 
   add(cardId: string, ac: AbortController, done: Promise<unknown>) {
     this.running.set(cardId, { ac, done });
-    void done.finally(() => {
+    const forget = () => {
       if (this.running.get(cardId)?.ac === ac) this.running.delete(cardId);
-    });
+    };
+    // `then` with both handlers: the caller handles the run's own error, this must not re-raise it.
+    void done.then(forget, forget);
   }
 
   get size(): number {
@@ -294,6 +296,11 @@ async function runAgentStep(
   let res;
   try {
     res = await run;
+  } catch (err) {
+    // The binary is missing or not executable: retrying will not help.
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.startsWith("could not start")) return failRunning(db, card.id, message.slice(0, 500));
+    throw err;
   } finally {
     clearInterval(watcher);
     leaseSignal.removeEventListener("abort", onLease);

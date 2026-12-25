@@ -21,7 +21,14 @@ Open http://localhost:3000. This starts in **demo mode**:
 - A demo repo is created in `./.shipyard-demo/shipyard-demo` and is already on the board.
 - Click **New card**, type a title and a prompt, and pick **Create and queue**.
 
-To use real agents on your own repos:
+To use real agents on your GitHub repos:
+
+```bash
+SHIPYARD_DEMO=0 GITHUB_TOKEN=ghp_... ANTHROPIC_API_KEY=sk-ant-... docker compose up --build
+```
+
+Click **Add repo** and pick one from the **GitHub** tab (see [GitHub](#github)). To use real
+agents on local checkouts instead:
 
 ```bash
 SHIPYARD_DEMO=0 SHIPYARD_REPOS=$HOME/code ANTHROPIC_API_KEY=sk-ant-... docker compose up --build
@@ -42,8 +49,8 @@ so the worktrees and commits it writes in your repos are owned by you.
 | Backlog | Drafts. Drag to **Queued** to start. |
 | Queued | Waiting for a free agent slot (`MAX_CONCURRENT_AGENTS`) and for the cards it depends on. |
 | Running | The agent works in `.shipyard/<card>` on branch `agent/<card>`. Pulsing dot, elapsed time, cost. |
-| Needs review | The work is committed. Open **Review diff**: Approve merges, Send back re-queues with your note. |
-| Done | Rebased onto the base branch and fast-forwarded. The worktree and branch are removed. |
+| Needs review | The work is committed. Open **Review diff**: Approve merges (or opens a PR for a GitHub repo), Send back re-queues with your note. |
+| Done | Rebased onto the base branch and fast-forwarded, or the PR was merged on GitHub. The worktree and branch are removed. |
 | Failed | Errors, budget stops and cancellations. Drag back to **Queued** to retry. |
 
 Each card has a little character that acts out what its agent is doing: **Pip** (Claude Code) and
@@ -61,6 +68,32 @@ it changed, and time and cost budget bars.
 On the review screen, approving runs `git rebase <base>`. If the rebase conflicts, nothing is
 merged: the card gets a **conflict** badge listing the files. Sending it back tells the agent which
 files conflict, so it can rebase and resolve them.
+
+## GitHub
+
+Connect GitHub and you can add repos straight from your account: **Add repo → GitHub** lists
+your repos, and picking one clones it (a bare clone in `~/.shipyard/repos/<owner>/<name>.git`, or
+`./.shipyard-data` in Docker).
+
+Shipyard looks for a token in this order:
+1. `GITHUB_TOKEN` (or `GH_TOKEN`). Use a fine-grained token with **Contents: read and write** and
+   **Pull requests: read and write** on the repos you want, or a classic token with `repo`.
+2. Your `gh` CLI login (`gh auth login`). This only works when the server runs on your machine,
+   not in Docker.
+
+For a GitHub repo, cards work like this:
+- Each card starts from GitHub's latest base branch.
+- **Approve** rebases the branch onto GitHub's latest base, pushes `agent/<card>`, and opens a pull
+  request with the prompt, the agent's summary and the files changed. The card stays in Needs
+  review with a **PR open** badge.
+- **Merge the PR on GitHub** and the card moves to Done within `SHIPYARD_PR_POLL_MS` (30 s); its
+  worktree and local branch are removed. Close it without merging and the card fails, so Retry can
+  have another go and open a new PR.
+- **Send back** still works while the PR is open: the agent picks up your note, and the next
+  approve pushes to the same PR.
+
+The token is passed to git through an HTTP header in the environment, so it never lands in
+`.git/config` or a process list. Repos added by local path keep merging locally.
 
 ## How it works
 
@@ -193,6 +226,10 @@ Prompts can steer the fake agent:
 | `NEXT_PUBLIC_API_URL` | `http://localhost:4100` | API URL the browser uses (build time) |
 | `SHIPYARD_DEMO` | `1` in Docker | Fake agents and a demo repo |
 | `SHIPYARD_REPOS` | none | Docker only: host folder with your repos, mounted at the same path |
+| `GITHUB_TOKEN` / `GH_TOKEN` | `gh auth token` | Token for listing, cloning and pushing repos and opening PRs |
+| `GITHUB_API_URL` | `https://api.github.com` | For GitHub Enterprise |
+| `SHIPYARD_DATA_DIR` | `~/.shipyard` | Where GitHub repos are cloned |
+| `SHIPYARD_PR_POLL_MS` | `30000` | How often open PRs are checked for a merge |
 
 ## Tests
 
@@ -205,6 +242,8 @@ The tests cover:
 - **Worktrees, parsers, pricing and the agent runner:** real processes and real git.
 - **Durable runs:** merge exactly once, send back, the concurrency limit, dependencies, cancel and
   retry, conflicts, both budgets, and agents that cannot start.
+- **GitHub:** cloning, PRs opened on approve and reused after a send back, and merged or closed
+  PRs, against a fake GitHub API and a local bare "origin" repo.
 - **The crash test** above.
 
 ## Layout
@@ -219,11 +258,11 @@ The tests cover:
 
 ## Limits
 
-- **Single host.** Repos are local paths, so the worker must run on the machine (or in the
-  container) that holds them. Several workers can share one database, but every worker has to see
-  the same paths.
-- **Merges go straight into the local base branch.** Opening GitHub pull requests instead is the
-  next step.
+- **Single host.** Repos are paths on disk (GitHub repos are cloned there), so the worker must run
+  on the machine (or in the container) that holds them. Several workers can share one database,
+  but every worker has to see the same paths.
+- **GitHub merges happen on GitHub.** Shipyard opens the PR and watches it. It does not read CI
+  status or review comments, and cancelling a card leaves its PR open.
 - **Codex.** The Codex stream format is parsed from a hand-written fixture, and its `resume` form
   has not been run against a real Codex yet.
 - **Agent permissions.** Agents can edit files in their worktree but cannot run shell commands

@@ -6,4 +6,5 @@
 .env
 .shipyard
 .shipyard-demo
+.shipyard-data
 *.log

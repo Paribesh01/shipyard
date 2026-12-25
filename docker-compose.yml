@@ -41,8 +41,12 @@ services:
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       CLAUDE_CODE_OAUTH_TOKEN: "${CLAUDE_CODE_OAUTH_TOKEN:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      GITHUB_API_URL: "${GITHUB_API_URL:-}"
+      SHIPYARD_DATA_DIR: /data
     volumes:
       - ./.shipyard-demo:/repos
+      - ./.shipyard-data:/data # GitHub clones
       - "${SHIPYARD_REPOS:-./.shipyard-demo}:${SHIPYARD_REPOS:-/mnt/no-host-repos}"
     ports: ["4100:4100"]
 

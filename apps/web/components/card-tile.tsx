@@ -14,8 +14,8 @@ export function CardTile({
   dragging,
 }: {
   card: Card;
-  /** Titles of unfinished cards this one waits for. */
-  blockedBy: string[];
+  /** Unfinished cards this one waits for; `stuck` ones failed or were cancelled and need a retry. */
+  blockedBy: { title: string; stuck: boolean }[];
   onOpen: () => void;
   dragging?: boolean;
 }) {
@@ -59,8 +59,15 @@ export function CardTile({
       {(blockedBy.length > 0 || card.conflictFiles?.length || card.failureReason) && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {blockedBy.length > 0 && card.status !== "done" && (
-            <Badge variant="outline" className="gap-1 font-normal">
-              <Link2 className="size-3" /> waits for {blockedBy.length === 1 ? blockedBy[0] : `${blockedBy.length} cards`}
+            <Badge
+              variant={blockedBy.some((b) => b.stuck) ? "destructive" : "outline"}
+              className="max-w-full gap-1 font-normal"
+              title={blockedBy.map((b) => b.title + (b.stuck ? " (failed)" : "")).join(", ")}
+            >
+              <Link2 className="size-3 shrink-0" />
+              <span className="truncate">
+                {blockedBy.some((b) => b.stuck) ? "blocked by a failed card" : `waits for ${blockedBy.length === 1 ? blockedBy[0]!.title : `${blockedBy.length} cards`}`}
+              </span>
             </Badge>
           )}
           {card.conflictFiles?.length ? (

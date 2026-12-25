@@ -26,7 +26,7 @@ const STATUS_LABEL: Record<Card["status"], string> = {
 export function CardPanel({ card, onClose }: { card: Card | null; onClose: () => void }) {
   return (
     <Sheet open={card !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-2xl">
         {card && <PanelBody key={card.id} card={card} />}
       </SheetContent>
     </Sheet>
@@ -93,7 +93,7 @@ function PanelBody({ card }: { card: Card }) {
 
         <div className="mt-3 flex flex-wrap gap-2">
           {card.status === "needs_review" && (
-            <Button size="sm" render={<Link href={`/review/${card.id}`} />}>
+            <Button size="sm" nativeButton={false} render={<Link href={`/review/${card.id}`} />}>
               Review diff
             </Button>
           )}

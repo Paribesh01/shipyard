@@ -30,7 +30,9 @@ export function useCardEvents(cardId: string | null): { events: CardEvent[]; con
 /** Cards for one repo, kept current by the board stream. */
 export function useBoard(repoId: string | null, initial: Card[]): Card[] {
   const [cards, setCards] = useState<Card[]>(initial);
-  useEffect(() => setCards(initial), [initial]);
+  useEffect(() => {
+    setCards(initial);
+  }, [initial]);
 
   useEffect(() => {
     if (!repoId) return;

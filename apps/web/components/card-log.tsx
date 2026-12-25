@@ -6,7 +6,9 @@ import type { CardEvent } from "@/lib/api";
 /** One line per event: what the agent said, which tools it called, which files it changed. */
 export function CardLog({ events, connected }: { events: CardEvent[]; connected: boolean }) {
   const bottom = useRef<HTMLDivElement>(null);
-  useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [events.length]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end" });
+  }, [events.length]);
 
   return (
     <div className="flex h-full flex-col">
@@ -73,10 +75,15 @@ function EventLine({ e }: { e: CardEvent }) {
   return (
     <div className="flex gap-3 py-0.5">
       <span className="shrink-0 text-zinc-600">{time}</span>
-      <span className={`w-14 shrink-0 ${tone}`}>{tag}</span>
-      <span className="min-w-0 whitespace-pre-wrap break-words text-zinc-300">{text}</span>
+      <span className={`w-16 shrink-0 ${tone}`}>{tag}</span>
+      <span className="min-w-0 whitespace-pre-wrap break-words text-zinc-300">{shortenPaths(text)}</span>
     </div>
   );
+}
+
+/** Paths inside a card's worktree are shown relative to it. */
+function shortenPaths(text: string): string {
+  return text.replace(/\S*\/\.shipyard\/[0-9a-f-]{36}\/?/g, "");
 }
 
 function summarizeInput(input: unknown): string {

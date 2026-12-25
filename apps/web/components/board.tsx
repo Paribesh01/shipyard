@@ -36,7 +36,7 @@ export function Board({
     card.dependsOn
       .map((id) => byId.get(id))
       .filter((d): d is Card => Boolean(d) && d!.status !== "done")
-      .map((d) => d.title);
+      .map((d) => ({ title: d.title, stuck: d.status === "failed" || d.status === "cancelled" }));
 
   const columnOf = (c: Card): CardStatus => (c.status === "cancelled" ? "failed" : c.status);
 
@@ -63,7 +63,7 @@ export function Board({
 
   return (
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActive(null)}>
-      <div className="grid min-h-0 flex-1 auto-cols-[minmax(15rem,1fr)] grid-flow-col gap-3 overflow-x-auto p-4">
+      <div className="grid min-h-0 flex-1 auto-cols-[minmax(13rem,1fr)] grid-flow-col gap-3 overflow-x-auto p-4">
         {COLUMNS.map((col) => {
           const inCol = cards.filter((c) => columnOf(c) === col.status);
           return (
